@@ -126,6 +126,41 @@ class HybridSyncClient:
         except (urllib.error.URLError, TimeoutError, json.JSONDecodeError):
             return None
 
+    def push_offline_messages(self, limit: int = 30) -> bool:
+        if not self.settings.sync_server_url or not self.settings.sync_token:
+            return False
+        local_msgs = self.cache.list_messages(limit=limit)
+        if not local_msgs:
+            return True
+        payload = json.dumps({
+            "messages": [
+                {
+                    "id": m["id"],
+                    "deviceId": m.get("device_id") or self.settings.ensure_device_id(),
+                    "role": m["role"],
+                    "content": m["content"],
+                    "moodTag": m.get("mood_tag"),
+                    "createdAt": m["created_at"],
+                }
+                for m in local_msgs
+            ]
+        }).encode("utf-8")
+        url = f"{self.settings.sync_server_url.rstrip('/')}/v1/sync/push"
+        req = urllib.request.Request(
+            url,
+            data=payload,
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {self.settings.sync_token}",
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                return resp.status == 200
+        except (urllib.error.URLError, TimeoutError):
+            return False
+
     def notify_antigravity_pet(self, action: str, value: Optional[str] = None) -> bool:
         """Bridge control commands to the running Antigravity Pet v3 local HTTP API."""
         if not self.settings.antigravity_pet_url:

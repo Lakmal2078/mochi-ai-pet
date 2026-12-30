@@ -168,6 +168,37 @@ class HybridAiEngine(
         }.getOrDefault(false)
     }
 
+    suspend fun pushOfflineMessages(messages: List<ChatMessage>, settings: AppSettings): Boolean =
+        withContext(Dispatchers.IO) {
+            if (messages.isEmpty() || settings.syncServerUrl.isBlank() || settings.syncToken.isBlank()) {
+                return@withContext false
+            }
+            val arr = JSONArray()
+            messages.takeLast(50).forEach { m ->
+                arr.put(
+                    JSONObject().apply {
+                        put("id", m.id)
+                        put("deviceId", m.deviceId)
+                        put("role", m.role)
+                        put("content", m.content)
+                        put("moodTag", m.moodTag)
+                        put("createdAt", m.createdAt)
+                    },
+                )
+            }
+            val payload = JSONObject().apply { put("messages", arr) }
+            val url = "${settings.syncServerUrl.trimEnd('/')}/v1/sync/push"
+            val req = Request.Builder()
+                .url(url)
+                .header("Authorization", "Bearer ${settings.syncToken}")
+                .post(payload.toString().toRequestBody(jsonMedia))
+                .build()
+
+            runCatching {
+                client.newCall(req).execute().use { it.isSuccessful }
+            }.getOrDefault(false)
+        }
+
     private fun callCloudChat(
         userText: String,
         settings: AppSettings,

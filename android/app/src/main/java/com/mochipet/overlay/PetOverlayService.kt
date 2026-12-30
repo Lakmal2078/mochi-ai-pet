@@ -23,10 +23,19 @@ import android.view.View
 import android.view.WindowManager
 import androidx.core.app.NotificationCompat
 import com.mochipet.MainActivity
+import com.mochipet.MiniChatActivity
+import com.mochipet.ai.HybridAiEngine
 import com.mochipet.data.PetStore
 import com.mochipet.model.PetAction
 import com.mochipet.sprite.SpriteSheetMath
 import com.mochipet.sprite.SpriteSheetRenderer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlin.math.abs
 
 object OverlayBoundsMath {
@@ -48,6 +57,8 @@ class PetOverlayService : Service() {
 
     private lateinit var windowManager: WindowManager
     private lateinit var petStore: PetStore
+    private val aiEngine = HybridAiEngine()
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var overlayView: FloatingPetView? = null
     private var layoutParams: WindowManager.LayoutParams? = null
     private val handler = Handler(Looper.getMainLooper())
@@ -70,6 +81,38 @@ class PetOverlayService : Service() {
         attachOverlay()
         isRunningLoop = true
         handler.post(tickRunnable)
+        startPeriodicSyncLoop()
+    }
+
+    private fun startPeriodicSyncLoop() {
+        serviceScope.launch {
+            while (isActive) {
+                delay(60_000L)
+                val settings = petStore.loadSettings()
+                if (settings.syncServerUrl.isNotBlank() && settings.syncToken.isNotBlank()) {
+                    val localMsgs = petStore.loadMessages()
+                    val lastTs = localMsgs.maxOfOrNull { it.createdAt } ?: 0L
+                    aiEngine.pushOfflineMessages(localMsgs, settings)
+                    val snap = aiEngine.pullSync(settings, since = lastTs)
+                    if (snap != null) {
+                        snap.state?.let { petStore.saveState(it) }
+                        if (snap.messages.isNotEmpty()) {
+                            val merged = (localMsgs + snap.messages).distinctBy { it.id }.sortedBy { it.createdAt }
+                            petStore.saveMessages(merged)
+                            val newest = snap.messages.lastOrNull { it.role == "assistant" }
+                            if (newest != null) {
+                                handler.post {
+                                    overlayView?.triggerReaction(PetAction.WAVE, newest.content)
+                                }
+                            }
+                        }
+                        if (snap.memories.isNotEmpty()) {
+                            petStore.saveMemories(snap.memories)
+                        }
+                    }
+                }
+            }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -95,6 +138,7 @@ class PetOverlayService : Service() {
     override fun onDestroy() {
         isRunningLoop = false
         handler.removeCallbacks(tickRunnable)
+        serviceScope.cancel()
         overlayView?.let { view ->
             runCatching { windowManager.removeView(view) }
             view.release()
@@ -169,11 +213,10 @@ class PetOverlayService : Service() {
                 hitHorizontalEdge
             },
             onDoubleTap = {
-                val openIntent = Intent(this, MainActivity::class.java).apply {
+                val miniChatIntent = Intent(this, MiniChatActivity::class.java).apply {
                     addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                    putExtra("open_tab", "chat")
                 }
-                startActivity(openIntent)
+                startActivity(miniChatIntent)
             },
         )
 

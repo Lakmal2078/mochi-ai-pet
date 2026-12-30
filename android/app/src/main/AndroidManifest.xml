@@ -26,6 +26,14 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".MiniChatActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.MochiMiniChat"
+            android:windowSoftInputMode="adjustResize" />
+
         <service
             android:name=".overlay.PetOverlayService"
             android:enabled="true"

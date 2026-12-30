@@ -3,9 +3,10 @@ from __future__ import annotations
 import sys
 from typing import Tuple
 from PySide6.QtCore import Qt, QTimer, QRect
-from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPixmap
-from PySide6.QtWidgets import QApplication, QInputDialog, QMenu, QWidget
+from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget
 
+from .chat_window import MochiChatSettingsWindow
 from .config import load_settings, save_settings
 from .sprite_loader import cell_rect, discover_pet_packs
 from .sync_client import HybridSyncClient
@@ -47,15 +48,41 @@ class DesktopPetOverlay(QWidget):
         self.bubble_ticks = 0
         self.reaction_ticks = 0
         self.drag_offset = None
+        self.chat_win = None
+        self.tray_icon = None
 
         self._load_active_pet()
         self._apply_scale()
+        self._setup_tray()
         self.move(120, 120)
 
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._tick)
         self.timer.start(130)
         self.show()
+
+    def _setup_tray(self) -> None:
+        if not QSystemTrayIcon.isSystemTrayAvailable():
+            return
+        tray = QSystemTrayIcon(self)
+        if not self.pixmap.isNull():
+            sx, sy, sw, sh = cell_rect("idle", 0, self.pixmap.width(), self.pixmap.height())
+            tray.setIcon(QIcon(self.pixmap.copy(sx, sy, sw, sh)))
+        tray.setToolTip(f"{self.settings.pet_name} AI Pet")
+        menu = QMenu()
+        menu.addAction("Open Chat & Settings", self._chat_dialog)
+        menu.addAction("Show / Hide Pet", lambda: self.setVisible(not self.isVisible()))
+        menu.addAction("Cloud Sync Now", self._sync_now)
+        menu.addSeparator()
+        menu.addAction("Quit", self.close)
+        tray.setContextMenu(menu)
+        tray.show()
+        self.tray_icon = tray
+
+    def _sync_now(self) -> None:
+        self.sync.push_offline_messages()
+        data = self.sync.pull_sync()
+        self.say("Synced! ✨" if data else "Offline mode active 🐾", action="ready")
 
     def _apply_scale(self) -> None:
         w = int(192 * self.settings.scale)
@@ -158,10 +185,17 @@ class DesktopPetOverlay(QWidget):
         self._chat_dialog()
 
     def _chat_dialog(self) -> None:
-        msg, ok = QInputDialog.getText(self, f"Talk to {self.settings.pet_name}", "You:")
-        if ok and msg.strip():
-            res = self.sync.chat(msg.strip())
-            self.say(res.reply, action="ready" if res.mood == "excited" else "wave")
+        if self.chat_win is None:
+            self.chat_win = MochiChatSettingsWindow(
+                settings=self.settings,
+                sync_client=self.sync,
+                on_pet_reply=lambda text, act: self.say(text, action=act),
+                on_settings_changed=lambda _s: self._apply_scale(),
+                parent=self,
+            )
+        self.chat_win.show()
+        self.chat_win.raise_()
+        self.chat_win.activateWindow()
 
     def _show_menu(self, pos) -> None:
         menu = QMenu()
@@ -179,8 +213,7 @@ class DesktopPetOverlay(QWidget):
         if chosen == chat_act:
             self._chat_dialog()
         elif chosen == sync_act:
-            data = self.sync.pull_sync()
-            self.say("Synced! ✨" if data else "Offline mode active 🐾", action="ready")
+            self._sync_now()
         elif chosen == walk_act:
             self.settings.auto_walk = not self.settings.auto_walk
             save_settings(self.settings)
