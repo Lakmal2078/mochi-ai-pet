@@ -10,7 +10,7 @@
     {
       "binding": "DB",
       "database_name": "mochi-ai-pet-db",
-      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "database_id": "49b079b0-ec98-40da-8de1-47c37b0c07f9",
       "migrations_dir": "migrations"
     }
   ],

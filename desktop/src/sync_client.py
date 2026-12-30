@@ -112,7 +112,10 @@ class HybridSyncClient:
         url = f"{self.settings.sync_server_url.rstrip('/')}/v1/sync?since={since}"
         req = urllib.request.Request(
             url,
-            headers={"Authorization": f"Bearer {self.settings.sync_token}"},
+            headers={
+                "Authorization": f"Bearer {self.settings.sync_token}",
+                "User-Agent": "MochiAIPet-Desktop/1.2",
+            },
             method="GET",
         )
         try:
@@ -152,6 +155,7 @@ class HybridSyncClient:
             headers={
                 "Content-Type": "application/json",
                 "Authorization": f"Bearer {self.settings.sync_token}",
+                "User-Agent": "MochiAIPet-Desktop/1.2",
             },
             method="POST",
         )
@@ -191,6 +195,7 @@ class HybridSyncClient:
                 "Content-Type": "application/json",
                 "Authorization": f"Bearer {self.settings.sync_token}",
                 "X-Device-Id": device_id,
+                "User-Agent": "MochiAIPet-Desktop/1.2",
             },
             method="POST",
         )
