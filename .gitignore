@@ -1,0 +1,16 @@
+node_modules/
+.wrangler/
+dist/
+build/
+.gradle/
+local.properties
+*.apk
+*.aab
+*.pyc
+__pycache__/
+.venv/
+.pytest_cache/
+*.db
+*.sqlite
+.env
+.dev.vars

@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mochi-ai-pet-backend",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-03-20",
+  "vars": {
+    "GEMINI_MODEL": "gemini-2.5-flash"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "mochi-ai-pet-db",
+      "database_id": "REPLACE_WITH_D1_DATABASE_ID",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "PET_BUCKET",
+      "bucket_name": "mochi-ai-pet-packs"
+    }
+  ]
+}

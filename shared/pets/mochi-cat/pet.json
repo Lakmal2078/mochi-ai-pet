@@ -1,0 +1,8 @@
+{
+  "id": "mochi-cat",
+  "displayName": "Mochi Cat (මෝචි)",
+  "description": "Cheerful cream-and-pink anime desktop cat hatched from neko-desktop-companion",
+  "spriteVersionNumber": 3,
+  "themeColor": "#F2B8C1",
+  "spritesheetPath": "spritesheet.png"
+}
