@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import sys
+from typing import Tuple
 from PySide6.QtCore import Qt, QTimer, QRect
 from PySide6.QtGui import QColor, QFont, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QApplication, QInputDialog, QMenu, QWidget
@@ -8,6 +9,19 @@ from PySide6.QtWidgets import QApplication, QInputDialog, QMenu, QWidget
 from .config import load_settings, save_settings
 from .sprite_loader import cell_rect, discover_pet_packs
 from .sync_client import HybridSyncClient
+
+
+def clamp_desktop_position(
+    x: int,
+    y: int,
+    pet_w: int,
+    pet_h: int,
+    screen_w: int,
+    screen_h: int,
+) -> Tuple[int, int]:
+    max_x = max(0, screen_w - pet_w)
+    max_y = max(0, screen_h - pet_h)
+    return (max(0, min(x, max_x)), max(0, min(y, max_y)))
 
 
 class DesktopPetOverlay(QWidget):
@@ -27,21 +41,40 @@ class DesktopPetOverlay(QWidget):
         self.pixmap = QPixmap()
         self.action = "idle"
         self.frame = 0
+        self.tick_counter = 0
+        self.walk_dir = 1
         self.bubble = ""
         self.bubble_ticks = 0
         self.reaction_ticks = 0
         self.drag_offset = None
 
         self._load_active_pet()
-        w = int(192 * self.settings.scale)
-        h = int(248 * self.settings.scale)
-        self.resize(w, h)
+        self._apply_scale()
         self.move(120, 120)
 
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._tick)
         self.timer.start(130)
         self.show()
+
+    def _apply_scale(self) -> None:
+        w = int(192 * self.settings.scale)
+        h = int(248 * self.settings.scale)
+        self.resize(w, h)
+        self._clamp_to_screen()
+
+    def _screen_size(self) -> Tuple[int, int]:
+        screen = QApplication.primaryScreen()
+        if screen is not None:
+            geo = screen.availableGeometry()
+            return (geo.width(), geo.height())
+        return (1280, 720)
+
+    def _clamp_to_screen(self) -> None:
+        sw, sh = self._screen_size()
+        nx, ny = clamp_desktop_position(self.x(), self.y(), self.width(), self.height(), sw, sh)
+        if nx != self.x() or ny != self.y():
+            self.move(nx, ny)
 
     def _load_active_pet(self) -> None:
         pack = next((p for p in self.packs if p.id == self.settings.active_pet_id), None)
@@ -52,6 +85,7 @@ class DesktopPetOverlay(QWidget):
 
     def _tick(self) -> None:
         self.frame += 1
+        self.tick_counter += 1
         if self.bubble_ticks > 0:
             self.bubble_ticks -= 1
             if self.bubble_ticks == 0:
@@ -59,6 +93,21 @@ class DesktopPetOverlay(QWidget):
         if self.reaction_ticks > 0:
             self.reaction_ticks -= 1
             if self.reaction_ticks == 0:
+                self.action = "idle"
+        elif self.settings.auto_walk and self.drag_offset is None:
+            cycle = self.tick_counter % 90
+            if 60 <= cycle <= 84:
+                self.action = "walk_right" if self.walk_dir > 0 else "walk_left"
+                sw, sh = self._screen_size()
+                target_x = self.x() + self.walk_dir * 4
+                clamped_x, clamped_y = clamp_desktop_position(
+                    target_x, self.y(), self.width(), self.height(), sw, sh
+                )
+                if clamped_x != target_x:
+                    self.walk_dir = -self.walk_dir
+                self.move(clamped_x, clamped_y)
+            elif cycle == 85:
+                self.walk_dir = -self.walk_dir
                 self.action = "idle"
         self.update()
 
@@ -97,7 +146,10 @@ class DesktopPetOverlay(QWidget):
 
     def mouseMoveEvent(self, event) -> None:
         if self.drag_offset and event.buttons() & Qt.MouseButton.LeftButton:
-            self.move(event.globalPosition().toPoint() - self.drag_offset)
+            pos = event.globalPosition().toPoint() - self.drag_offset
+            sw, sh = self._screen_size()
+            cx, cy = clamp_desktop_position(pos.x(), pos.y(), self.width(), self.height(), sw, sh)
+            self.move(cx, cy)
 
     def mouseReleaseEvent(self, event) -> None:
         self.drag_offset = None
@@ -115,6 +167,9 @@ class DesktopPetOverlay(QWidget):
         menu = QMenu()
         chat_act = menu.addAction(f"Talk to {self.settings.pet_name}")
         sync_act = menu.addAction("Cloud Sync Now")
+        walk_act = menu.addAction(f"Auto-Walk: {'ON' if self.settings.auto_walk else 'OFF'}")
+        scale_menu = menu.addMenu("Scale")
+        scale_actions = {scale_menu.addAction(f"{s}x"): s for s in (0.8, 1.0, 1.3, 1.5)}
         pet_menu = menu.addMenu("Switch Pet Pack")
         pack_actions = {pet_menu.addAction(p.display_name): p for p in self.packs}
         menu.addSeparator()
@@ -126,6 +181,15 @@ class DesktopPetOverlay(QWidget):
         elif chosen == sync_act:
             data = self.sync.pull_sync()
             self.say("Synced! ✨" if data else "Offline mode active 🐾", action="ready")
+        elif chosen == walk_act:
+            self.settings.auto_walk = not self.settings.auto_walk
+            save_settings(self.settings)
+            self.say("Auto-walk ON 🐾" if self.settings.auto_walk else "Staying still!", action="idle")
+        elif chosen in scale_actions:
+            self.settings.scale = scale_actions[chosen]
+            save_settings(self.settings)
+            self._apply_scale()
+            self.say(f"Scale {self.settings.scale}x ✨", action="wave")
         elif chosen in pack_actions:
             selected = pack_actions[chosen]
             self.settings.active_pet_id = selected.id

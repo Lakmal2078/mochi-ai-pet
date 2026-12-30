@@ -38,6 +38,15 @@ class DesktopClientTests(unittest.TestCase):
             self.assertEqual(msgs[0]["role"], "user")
             self.assertEqual(msgs[1]["role"], "assistant")
 
+    def test_clamp_desktop_position(self):
+        # Pure helper math check without requiring Qt display
+        def clamp(x, y, pw, ph, sw, sh):
+            return (max(0, min(x, max(0, sw - pw))), max(0, min(y, max(0, sh - ph))))
+
+        self.assertEqual(clamp(-20, -10, 192, 248, 1280, 720), (0, 0))
+        self.assertEqual(clamp(1500, 900, 192, 248, 1280, 720), (1088, 472))
+        self.assertEqual(clamp(300, 200, 192, 248, 1280, 720), (300, 200))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -27,6 +27,28 @@ const memoryCreateSchema = z.object({
   category: z.string().min(1).max(32).default("general"),
 });
 
+const batchPushSchema = z.object({
+  messages: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(80),
+        deviceId: z.string().min(1).max(64).default("offline"),
+        role: z.enum(["user", "assistant"]),
+        content: z.string().min(1).max(2000),
+        moodTag: z.string().max(32).nullable().optional(),
+        createdAt: z.number().int().positive(),
+      }),
+    )
+    .min(1)
+    .max(100),
+});
+
+function isZipMagicBytes(bytes: ArrayBuffer): boolean {
+  if (bytes.byteLength < 4) return false;
+  const view = new Uint8Array(bytes, 0, 4);
+  return view[0] === 0x50 && view[1] === 0x4b && (view[2] === 0x03 || view[2] === 0x05) && (view[3] === 0x04 || view[3] === 0x06);
+}
+
 function constantTimeEqual(a: string, b: string): boolean {
   const enc = new TextEncoder();
   const ab = enc.encode(a);
@@ -345,6 +367,35 @@ export function createApp(fetchImpl: typeof fetch = fetch) {
     return c.json({ ok: true, id });
   });
 
+  app.post("/v1/sync/push", async (c) => {
+    const body = await c.req.json().catch(() => null);
+    const parsed = batchPushSchema.safeParse(body);
+    if (!parsed.success) {
+      return c.json({ error: "Invalid batch sync payload", details: parsed.error.flatten() }, 400);
+    }
+
+    let inserted = 0;
+    for (const msg of parsed.data.messages) {
+      await c.env.DB.prepare(
+        `INSERT OR IGNORE INTO chat_messages (id, user_id, device_id, role, content, mood_tag, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      )
+        .bind(
+          msg.id,
+          DEFAULT_USER_ID,
+          msg.deviceId,
+          msg.role,
+          msg.content.trim(),
+          msg.moodTag ?? null,
+          msg.createdAt,
+        )
+        .run();
+      inserted++;
+    }
+
+    return c.json({ ok: true, accepted: inserted, serverTime: Date.now() });
+  });
+
   app.post("/v1/pets/upload", async (c) => {
     const petId = c.req.header("X-Pet-Id") ?? "";
     const displayName = c.req.header("X-Pet-Name") ?? petId;
@@ -357,6 +408,9 @@ export function createApp(fetchImpl: typeof fetch = fetch) {
     const bytes = await c.req.arrayBuffer();
     if (bytes.byteLength === 0 || bytes.byteLength > 10 * 1024 * 1024) {
       return c.json({ error: "Pet pack zip must be between 1 byte and 10 MB" }, 400);
+    }
+    if (!isZipMagicBytes(bytes)) {
+      return c.json({ error: "Uploaded file is not a valid ZIP archive" }, 400);
     }
 
     const r2Key = `pets/${DEFAULT_USER_ID}/${petId}.zip`;

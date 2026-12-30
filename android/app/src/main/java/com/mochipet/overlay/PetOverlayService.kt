@@ -29,6 +29,21 @@ import com.mochipet.sprite.SpriteSheetMath
 import com.mochipet.sprite.SpriteSheetRenderer
 import kotlin.math.abs
 
+object OverlayBoundsMath {
+    fun clampPosition(
+        x: Int,
+        y: Int,
+        viewWidth: Int,
+        viewHeight: Int,
+        screenWidth: Int,
+        screenHeight: Int,
+    ): Pair<Int, Int> {
+        val maxX = (screenWidth - viewWidth).coerceAtLeast(0)
+        val maxY = (screenHeight - viewHeight).coerceAtLeast(0)
+        return Pair(x.coerceIn(0, maxX), y.coerceIn(0, maxY))
+    }
+}
+
 class PetOverlayService : Service() {
 
     private lateinit var windowManager: WindowManager
@@ -64,6 +79,7 @@ class PetOverlayService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_RELOAD -> {
+                applyOverlaySizeAndBounds()
                 overlayView?.reloadPet()
             }
             ACTION_REACT -> {
@@ -90,22 +106,40 @@ class PetOverlayService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private fun attachOverlay() {
+    private fun computeOverlayDimensions(): Pair<Int, Int> {
         val settings = petStore.loadSettings()
-        val sizePx = (140 * resources.displayMetrics.density * settings.overlayScale).toInt()
-        val bubbleExtra = (44 * resources.displayMetrics.density).toInt()
+        val density = resources.displayMetrics.density
+        val sizePx = (140 * density * settings.overlayScale.coerceIn(0.6f, 2.0f)).toInt()
+        val bubbleExtra = (44 * density).toInt()
+        return Pair(sizePx, sizePx + bubbleExtra)
+    }
+
+    private fun applyOverlaySizeAndBounds() {
+        val params = layoutParams ?: return
+        val view = overlayView ?: return
+        val (w, h) = computeOverlayDimensions()
+        val dm = resources.displayMetrics
+        params.width = w
+        params.height = h
+        val (cx, cy) = OverlayBoundsMath.clampPosition(params.x, params.y, w, h, dm.widthPixels, dm.heightPixels)
+        params.x = cx
+        params.y = cy
+        runCatching { windowManager.updateViewLayout(view, params) }
+    }
+
+    private fun attachOverlay() {
+        val (widthPx, heightPx) = computeOverlayDimensions()
 
         val params = WindowManager.LayoutParams(
-            sizePx,
-            sizePx + bubbleExtra,
+            widthPx,
+            heightPx,
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             } else {
                 @Suppress("DEPRECATION")
                 WindowManager.LayoutParams.TYPE_PHONE
             },
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.START
@@ -117,9 +151,22 @@ class PetOverlayService : Service() {
             context = this,
             petStore = petStore,
             onMove = { dx, dy ->
-                params.x += dx
-                params.y += dy
+                val dm = resources.displayMetrics
+                val targetX = params.x + dx
+                val targetY = params.y + dy
+                val (cx, cy) = OverlayBoundsMath.clampPosition(
+                    targetX,
+                    targetY,
+                    params.width,
+                    params.height,
+                    dm.widthPixels,
+                    dm.heightPixels,
+                )
+                val hitHorizontalEdge = (cx != targetX)
+                params.x = cx
+                params.y = cy
                 runCatching { windowManager.updateViewLayout(overlayView, params) }
+                hitHorizontalEdge
             },
             onDoubleTap = {
                 val openIntent = Intent(this, MainActivity::class.java).apply {
@@ -185,7 +232,7 @@ class PetOverlayService : Service() {
 private class FloatingPetView(
     context: Context,
     private val petStore: PetStore,
-    private val onMove: (Int, Int) -> Unit,
+    private val onMove: (Int, Int) -> Boolean,
     private val onDoubleTap: () -> Unit,
 ) : View(context) {
 
@@ -257,11 +304,15 @@ private class FloatingPetView(
                 currentAction = PetAction.IDLE
             }
         } else if (petStore.loadSettings().autoWalk) {
-            // Gentle periodic roaming
+            // Gentle periodic roaming with edge bounce
             val cycle = tickCounter % 90
             if (cycle in 60..84) {
                 currentAction = if (walkDir > 0) PetAction.WALK_RIGHT else PetAction.WALK_LEFT
-                onMove(walkDir * 4, 0)
+                val hitEdge = onMove(walkDir * 4, 0)
+                if (hitEdge) {
+                    walkDir = -walkDir
+                    currentAction = if (walkDir > 0) PetAction.WALK_RIGHT else PetAction.WALK_LEFT
+                }
             } else if (cycle == 85) {
                 walkDir = -walkDir
                 currentAction = PetAction.IDLE

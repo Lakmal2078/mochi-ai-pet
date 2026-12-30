@@ -25,22 +25,41 @@ class PetStore(private val context: Context) {
         return created
     }
 
-    fun loadSettings(): AppSettings = AppSettings(
-        syncServerUrl = prefs.getString("sync_server_url", "") ?: "",
-        syncToken = prefs.getString("sync_token", "") ?: "",
-        ollamaUrl = prefs.getString("ollama_url", "http://127.0.0.1:11434/api/chat") ?: "",
-        ollamaModel = prefs.getString("ollama_model", "qwen2.5:3b") ?: "qwen2.5:3b",
-        aiMode = runCatching { AiMode.valueOf(prefs.getString("ai_mode", "HYBRID") ?: "HYBRID") }
-            .getOrDefault(AiMode.HYBRID),
-        overlayScale = prefs.getFloat("overlay_scale", 1.0f),
-        autoWalk = prefs.getBoolean("auto_walk", true),
-        showBubbles = prefs.getBoolean("show_bubbles", true),
-    )
+    fun loadSettings(): AppSettings {
+        // Migrate legacy plain-text sync_token to encrypted storage if present
+        val legacyPlain = prefs.getString("sync_token", null)
+        val encrypted = prefs.getString("sync_token_enc", null)
+        val resolvedToken = when {
+            !encrypted.isNullOrBlank() -> SecureTokenStorage.decrypt(encrypted)
+            !legacyPlain.isNullOrBlank() -> {
+                val enc = SecureTokenStorage.encrypt(legacyPlain)
+                if (enc.isNotBlank()) {
+                    prefs.edit().putString("sync_token_enc", enc).remove("sync_token").apply()
+                }
+                legacyPlain
+            }
+            else -> ""
+        }
+        return AppSettings(
+            syncServerUrl = prefs.getString("sync_server_url", "") ?: "",
+            syncToken = resolvedToken,
+            ollamaUrl = prefs.getString("ollama_url", "http://127.0.0.1:11434/api/chat") ?: "",
+            ollamaModel = prefs.getString("ollama_model", "qwen2.5:3b") ?: "qwen2.5:3b",
+            aiMode = runCatching { AiMode.valueOf(prefs.getString("ai_mode", "HYBRID") ?: "HYBRID") }
+                .getOrDefault(AiMode.HYBRID),
+            overlayScale = prefs.getFloat("overlay_scale", 1.0f),
+            autoWalk = prefs.getBoolean("auto_walk", true),
+            showBubbles = prefs.getBoolean("show_bubbles", true),
+        )
+    }
 
     fun saveSettings(settings: AppSettings) {
+        val trimmedToken = settings.syncToken.trim()
+        val encryptedToken = if (trimmedToken.isNotEmpty()) SecureTokenStorage.encrypt(trimmedToken) else ""
         prefs.edit()
             .putString("sync_server_url", settings.syncServerUrl.trim())
-            .putString("sync_token", settings.syncToken.trim())
+            .putString("sync_token_enc", encryptedToken)
+            .remove("sync_token")
             .putString("ollama_url", settings.ollamaUrl.trim())
             .putString("ollama_model", settings.ollamaModel.trim())
             .putString("ai_mode", settings.aiMode.name)

@@ -277,4 +277,65 @@ describe("Mochi AI Pet Backend API", () => {
     const buf = new Uint8Array(await dl.arrayBuffer());
     expect(buf.length).toBe(payload.length);
   });
+
+  it("rejects non-zip payloads on /v1/pets/upload", async () => {
+    const app = createApp();
+    const env = makeEnv();
+    const res = await app.request(
+      "/v1/pets/upload",
+      {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer secret-test-token",
+          "X-Pet-Id": "bad-pack",
+        },
+        body: new TextEncoder().encode("not-a-zip-file"),
+      },
+      env,
+    );
+    expect(res.status).toBe(400);
+  });
+
+  it("accepts offline message batches via /v1/sync/push", async () => {
+    const app = createApp();
+    const env = makeEnv();
+    const headers = {
+      Authorization: "Bearer secret-test-token",
+      "Content-Type": "application/json",
+    };
+
+    const pushRes = await app.request(
+      "/v1/sync/push",
+      {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          messages: [
+            {
+              id: "offline-1",
+              deviceId: "android-1",
+              role: "user",
+              content: "Offline හෙලෝ!",
+              createdAt: 1700000001000,
+            },
+            {
+              id: "offline-2",
+              deviceId: "offline",
+              role: "assistant",
+              content: "Mrrp! හෙලෝ!",
+              moodTag: "happy",
+              createdAt: 1700000002000,
+            },
+          ],
+        }),
+      },
+      env,
+    );
+    expect(pushRes.status).toBe(200);
+
+    const syncRes = await app.request("/v1/sync?since=0", { headers }, env);
+    const syncData = (await syncRes.json()) as { messages: ChatMessageRow[] };
+    expect(syncData.messages.length).toBe(2);
+    expect(syncData.messages[0].id).toBe("offline-1");
+  });
 });

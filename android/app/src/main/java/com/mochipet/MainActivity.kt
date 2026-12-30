@@ -18,6 +18,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -150,7 +152,7 @@ fun MochiMainScreen(initialTab: Int = 0) {
                 NavigationBarItem(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
-                    icon = { Icon(Icons.Default.Chat, contentDescription = null) },
+                    icon = { Icon(Icons.AutoMirrored.Filled.Chat, contentDescription = null) },
                     label = { Text("Chat") },
                 )
                 NavigationBarItem(
@@ -283,6 +285,13 @@ fun MochiMainScreen(initialTab: Int = 0) {
                     onSave = { updated ->
                         settings = updated
                         store.saveSettings(updated)
+                        if (overlayActive) {
+                            context.startService(
+                                Intent(context, PetOverlayService::class.java).apply {
+                                    action = PetOverlayService.ACTION_RELOAD
+                                },
+                            )
+                        }
                         statusBanner = "සැකසුම් සුරකින ලදී! ✅"
                     },
                 )
@@ -475,7 +484,7 @@ fun ChatTab(
                     }
                 },
             ) {
-                Icon(Icons.Default.Send, contentDescription = "Send")
+                Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send")
             }
         }
     }

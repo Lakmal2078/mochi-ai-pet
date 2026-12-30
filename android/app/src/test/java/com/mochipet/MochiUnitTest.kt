@@ -2,6 +2,7 @@ package com.mochipet
 
 import com.mochipet.ai.LocalPersonality
 import com.mochipet.model.PetAction
+import com.mochipet.overlay.OverlayBoundsMath
 import com.mochipet.sprite.SpriteSheetMath
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -35,5 +36,12 @@ class MochiUnitTest {
 
         val work = LocalPersonality.reply("මම කෝඩ් කරනවා", "Mochi")
         assertEquals("working", work.mood)
+    }
+
+    @Test
+    fun overlayBoundsClampingKeepsPetOnScreen() {
+        assertEquals(Pair(0, 0), OverlayBoundsMath.clampPosition(-50, -20, 300, 400, 1080, 2400))
+        assertEquals(Pair(780, 2000), OverlayBoundsMath.clampPosition(999, 2500, 300, 400, 1080, 2400))
+        assertEquals(Pair(200, 500), OverlayBoundsMath.clampPosition(200, 500, 300, 400, 1080, 2400))
     }
 }
