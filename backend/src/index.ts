@@ -376,7 +376,7 @@ export function createApp(fetchImpl: typeof fetch = fetch) {
 
     let inserted = 0;
     for (const msg of parsed.data.messages) {
-      await c.env.DB.prepare(
+      const result = await c.env.DB.prepare(
         `INSERT OR IGNORE INTO chat_messages (id, user_id, device_id, role, content, mood_tag, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
       )
@@ -390,7 +390,7 @@ export function createApp(fetchImpl: typeof fetch = fetch) {
           msg.createdAt,
         )
         .run();
-      inserted++;
+      inserted += result.meta.changes;
     }
 
     return c.json({ ok: true, accepted: inserted, serverTime: Date.now() });
