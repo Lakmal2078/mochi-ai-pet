@@ -51,3 +51,4 @@ python3 run.py
 
 - [Brand guidelines and design tokens](BRAND.md) - positioning, voice and tone, Sakura Mochi color tokens, typography, and mascot rules.
 - [Shared sync and pet pack protocol](shared/protocol.md) - Antigravity Pet v3 spritesheet layout and Cloud Sync REST API contract.
+- [Security notes](SECURITY.md) - Current authentication boundary, secret handling, and multi-user production requirements.
