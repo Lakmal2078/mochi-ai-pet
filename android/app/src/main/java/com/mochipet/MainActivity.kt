@@ -463,7 +463,7 @@ fun MochiMainScreen(initialTab: Int = 0) {
                                 Intent(context, PetOverlayService::class.java).apply {
                                     action = PetOverlayService.ACTION_REACT
                                     putExtra(PetOverlayService.EXTRA_PET_ACTION, PetAction.RUNNING.name)
-                                    putExtra(PetOverlayService.EXTRA_BUBBLE, "හිතනවා... ✨")
+                                    putExtra(PetOverlayService.EXTRA_BUBBLE, "Thinking... ✨")
                                 },
                             )
                         }
@@ -518,7 +518,7 @@ fun MochiMainScreen(initialTab: Int = 0) {
                                 Intent(context, PetOverlayService::class.java).apply {
                                     action = PetOverlayService.ACTION_REACT
                                     putExtra(PetOverlayService.EXTRA_PET_ACTION, PetAction.WAVE.name)
-                                    putExtra(PetOverlayService.EXTRA_BUBBLE, "හෙලෝ! මම ${pack.shortName}! ✨")
+                                    putExtra(PetOverlayService.EXTRA_BUBBLE, "Hi! I'm ${pack.shortName}! ✨")
                                 },
                             )
                         }

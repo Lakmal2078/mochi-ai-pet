@@ -207,7 +207,7 @@ class PetStore(private val context: Context) {
         val packs = listPetPacks()
         return packs.firstOrNull { it.id == petId }
             ?: packs.firstOrNull()
-            ?: PetPackManifest(id = "mochi-cat", displayName = "Mochi Cat (මෝචි)", shortName = "Mochi", species = "cat")
+            ?: PetPackManifest(id = "mochi-cat", displayName = "Mochi Cat", shortName = "Mochi", species = "cat")
     }
 
     fun importPetZip(uri: Uri): Result<PetPackManifest> = runCatching {

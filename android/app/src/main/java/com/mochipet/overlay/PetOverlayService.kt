@@ -10,6 +10,7 @@ import android.content.Intent
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.RectF
@@ -18,6 +19,10 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.text.Layout
+import android.text.StaticLayout
+import android.text.TextPaint
+import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -45,6 +50,109 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import java.util.Calendar
 import kotlin.math.abs
+import kotlin.math.ceil
+
+data class BubbleWindowGeometry(
+    val windowWidth: Int,
+    val windowHeight: Int,
+    val windowX: Int,
+    val windowY: Int,
+    val bubbleWidth: Int,
+    val bubbleHeight: Int,
+    val bubbleAreaHeight: Int,
+    val petSizePx: Int,
+)
+
+/**
+ * Pure Kotlin layout calculator for the dynamically expanding speech bubble overlay.
+ * Preserves the pet sprite's bottom-center anchor while expanding upward/outward to fit text.
+ */
+object SpeechBubbleLayoutMath {
+    const val DEFAULT_MAX_CHARS = 220
+
+    fun sanitizeBubbleText(raw: String, maxChars: Int = DEFAULT_MAX_CHARS): String {
+        val normalized = raw
+            .replace(Regex("\\s+"), " ")
+            .trim()
+        if (normalized.length <= maxChars) return normalized
+        return normalized.take((maxChars - 1).coerceAtLeast(1)).trimEnd() + "…"
+    }
+
+    fun durationTicksForText(text: String, baseDurationTicks: Int): Int {
+        val extra = (text.length / 4).coerceAtLeast(0)
+        return (baseDurationTicks + 14 + extra).coerceIn(28, 72)
+    }
+
+    fun computeGeometry(
+        petSizePx: Int,
+        currentX: Int,
+        currentY: Int,
+        currentWidth: Int,
+        currentHeight: Int,
+        screenWidth: Int,
+        screenHeight: Int,
+        measuredTextWidth: Int,
+        measuredTextHeight: Int,
+        horizontalPadPx: Int,
+        verticalPadPx: Int,
+        minBubbleWidthPx: Int,
+        maxBubbleWidthPx: Int,
+        minBubbleHeightPx: Int,
+        tailHeightPx: Int,
+        bubbleGapPx: Int,
+        outerMarginPx: Int,
+    ): BubbleWindowGeometry {
+        val safePetSize = petSizePx.coerceAtLeast(1)
+        val hasBubble = measuredTextWidth > 0 && measuredTextHeight > 0
+
+        val bubbleWidth: Int
+        val bubbleHeight: Int
+        val bubbleAreaHeight: Int
+        val newWidth: Int
+        val newHeight: Int
+
+        if (!hasBubble) {
+            bubbleWidth = 0
+            bubbleHeight = 0
+            bubbleAreaHeight = 0
+            newWidth = safePetSize
+            newHeight = safePetSize
+        } else {
+            val safeMaxW = maxBubbleWidthPx.coerceAtLeast(minBubbleWidthPx)
+            bubbleWidth = (measuredTextWidth + horizontalPadPx).coerceIn(minBubbleWidthPx, safeMaxW)
+            bubbleHeight = (measuredTextHeight + verticalPadPx).coerceAtLeast(minBubbleHeightPx)
+            bubbleAreaHeight = bubbleHeight + tailHeightPx + bubbleGapPx + outerMarginPx
+            newWidth = maxOf(safePetSize, bubbleWidth + outerMarginPx * 2)
+            newHeight = safePetSize + bubbleAreaHeight
+        }
+
+        // Preserve pet's bottom-center anchor across bubble expand/collapse transitions
+        val prevCenterX = currentX + currentWidth / 2
+        val prevBottomY = currentY + currentHeight
+        val targetX = prevCenterX - newWidth / 2
+        val targetY = prevBottomY - newHeight
+
+        val (clampedX, clampedY) = OverlayBoundsMath.clampPosition(
+            targetX,
+            targetY,
+            newWidth,
+            newHeight,
+            screenWidth,
+            screenHeight,
+        )
+
+        return BubbleWindowGeometry(
+            windowWidth = newWidth,
+            windowHeight = newHeight,
+            windowX = clampedX,
+            windowY = clampedY,
+            bubbleWidth = bubbleWidth,
+            bubbleHeight = bubbleHeight,
+            bubbleAreaHeight = bubbleAreaHeight,
+            petSizePx = safePetSize,
+        )
+    }
+}
 
 object OverlayBoundsMath {
     fun clampPosition(
@@ -294,33 +402,79 @@ class PetOverlayService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
-    private fun computeOverlayDimensions(): Pair<Int, Int> {
+    private fun computePetSizePx(): Int {
         val settings = petStore.loadSettings()
         val density = resources.displayMetrics.density
-        val sizePx = (140 * density * settings.overlayScale.coerceIn(0.6f, 2.0f)).toInt()
-        val bubbleExtra = (46 * density).toInt()
-        return Pair(sizePx, sizePx + bubbleExtra)
+        return (140 * density * settings.overlayScale.coerceIn(0.6f, 2.0f)).toInt()
     }
 
     private fun applyOverlaySizeAndBounds() {
         val params = layoutParams ?: return
         val view = overlayView ?: return
-        val (w, h) = computeOverlayDimensions()
+        val petSizePx = computePetSizePx()
+        view.updatePetSize(petSizePx)
+        val (bubbleW, bubbleH) = view.currentBubblePixelSize()
+        applyWindowGeometryForBubble(petSizePx, bubbleW, bubbleH, params, view)
+    }
+
+    private fun applyWindowGeometryForBubble(
+        petSizePx: Int,
+        bubbleTextW: Int,
+        bubbleTextH: Int,
+        params: WindowManager.LayoutParams,
+        view: FloatingPetView,
+    ) {
         val dm = resources.displayMetrics
-        params.width = w
-        params.height = h
-        val (cx, cy) = OverlayBoundsMath.clampPosition(params.x, params.y, w, h, dm.widthPixels, dm.heightPixels)
-        params.x = cx
-        params.y = cy
-        runCatching { windowManager.updateViewLayout(view, params) }
+        val density = dm.density
+        val padH = (24 * density).toInt()
+        val padV = (16 * density).toInt()
+        val tailH = (8 * density).toInt()
+        val gap = (4 * density).toInt()
+        val margin = (6 * density).toInt()
+        val minBubbleW = maxOf((112 * density).toInt(), (petSizePx * 0.85f).toInt())
+        val maxBubbleW = minOf((272 * density).toInt(), (dm.widthPixels * 0.82f).toInt()).coerceAtLeast(minBubbleW)
+        val minBubbleH = (34 * density).toInt()
+
+        val geom = SpeechBubbleLayoutMath.computeGeometry(
+            petSizePx = petSizePx,
+            currentX = params.x,
+            currentY = params.y,
+            currentWidth = params.width,
+            currentHeight = params.height,
+            screenWidth = dm.widthPixels,
+            screenHeight = dm.heightPixels,
+            measuredTextWidth = bubbleTextW,
+            measuredTextHeight = bubbleTextH,
+            horizontalPadPx = padH,
+            verticalPadPx = padV,
+            minBubbleWidthPx = minBubbleW,
+            maxBubbleWidthPx = maxBubbleW,
+            minBubbleHeightPx = minBubbleH,
+            tailHeightPx = tailH,
+            bubbleGapPx = gap,
+            outerMarginPx = margin,
+        )
+
+        view.applyBubbleGeometry(geom)
+        if (params.width != geom.windowWidth ||
+            params.height != geom.windowHeight ||
+            params.x != geom.windowX ||
+            params.y != geom.windowY
+        ) {
+            params.width = geom.windowWidth
+            params.height = geom.windowHeight
+            params.x = geom.windowX
+            params.y = geom.windowY
+            runCatching { windowManager.updateViewLayout(view, params) }
+        }
     }
 
     private fun attachOverlay() {
-        val (widthPx, heightPx) = computeOverlayDimensions()
+        val petSizePx = computePetSizePx()
 
         val params = WindowManager.LayoutParams(
-            widthPx,
-            heightPx,
+            petSizePx,
+            petSizePx,
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
             } else {
@@ -338,6 +492,7 @@ class PetOverlayService : Service() {
         val view = FloatingPetView(
             context = this,
             petStore = petStore,
+            initialPetSizePx = petSizePx,
             onMove = { dx, dy ->
                 val dm = resources.displayMetrics
                 val targetX = params.x + dx
@@ -355,6 +510,10 @@ class PetOverlayService : Service() {
                 params.y = cy
                 runCatching { windowManager.updateViewLayout(overlayView, params) }
                 hitHorizontalEdge
+            },
+            onBubbleMeasured = { textW, textH ->
+                val v = overlayView ?: return@FloatingPetView
+                applyWindowGeometryForBubble(computePetSizePx(), textW, textH, params, v)
             },
             onDoubleTap = {
                 dismissQuickMenu()
@@ -396,7 +555,7 @@ class PetOverlayService : Service() {
             ),
         )
         overlayView?.reloadPet()
-        overlayView?.triggerReaction(PetAction.WAVE, "හෙලෝ! මම ${next.shortName}! ✨", durationTicks = 22)
+        overlayView?.triggerReaction(PetAction.WAVE, "Hi! I'm ${next.shortName}! ✨", durationTicks = 22)
         updateNotification()
     }
 
@@ -451,8 +610,10 @@ class PetOverlayService : Service() {
         val menuH = WindowManager.LayoutParams.WRAP_CONTENT
         val approxWidth = (280 * density).toInt()
         val approxHeight = (54 * density).toInt()
+        val petSizePx = computePetSizePx()
+        val petTopY = anchor.y + anchor.height - petSizePx
         val targetX = (anchor.x + (anchor.width - approxWidth) / 2).coerceIn(12, (dm.widthPixels - approxWidth - 12).coerceAtLeast(12))
-        val targetY = (anchor.y - approxHeight - (8 * density).toInt()).let { above ->
+        val targetY = (petTopY - approxHeight - (8 * density).toInt()).let { above ->
             if (above < 60) anchor.y + anchor.height + (8 * density).toInt() else above
         }.coerceIn(40, (dm.heightPixels - approxHeight - 40).coerceAtLeast(40))
 
@@ -554,7 +715,9 @@ class PetOverlayService : Service() {
 private class FloatingPetView(
     context: Context,
     private val petStore: PetStore,
+    initialPetSizePx: Int,
     private val onMove: (Int, Int) -> Boolean,
+    private val onBubbleMeasured: (Int, Int) -> Unit,
     private val onDoubleTap: () -> Unit,
     private val onLongPress: () -> Unit,
     private val onGestureTrigger: (ActivityTrigger) -> Unit,
@@ -566,7 +729,13 @@ private class FloatingPetView(
     private var frameIndex = 0
     private var reactionTicks = 0
     private var bubbleText: String? = null
+    private var bubbleLayout: StaticLayout? = null
     private var bubbleTicks = 0
+    private var measuredTextWidth = 0
+    private var measuredTextHeight = 0
+    private var petSizePx = initialPetSizePx
+    private var bubbleBoxWidth = 0
+    private var bubbleBoxHeight = 0
     private var walkDir = 1
     private var tickCounter = 0
 
@@ -596,22 +765,41 @@ private class FloatingPetView(
     }
 
     private val bubbleBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(242, 255, 250, 247)
+        color = Color.argb(246, 255, 250, 247)
     }
     private val bubbleBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#F2B8C1")
         style = Paint.Style.STROKE
-        strokeWidth = 3.5f
+        strokeWidth = 2f * resources.displayMetrics.density
     }
-    private val bubbleTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+    private val bubbleTextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#493642")
-        textSize = 11.5f * resources.displayMetrics.density
-        textAlign = Paint.Align.CENTER
+        textSize = 12.5f * resources.displayMetrics.density
     }
+    private val tailPath = Path()
+    private val bubbleRect = RectF()
     private val dstRect = Rect()
 
     init {
         reloadPet()
+    }
+
+    fun updatePetSize(newPetSizePx: Int) {
+        petSizePx = newPetSizePx.coerceAtLeast(1)
+        val text = bubbleText
+        if (text != null) {
+            rebuildBubbleLayout(text)
+        }
+        invalidate()
+    }
+
+    fun currentBubblePixelSize(): Pair<Int, Int> = Pair(measuredTextWidth, measuredTextHeight)
+
+    fun applyBubbleGeometry(geometry: BubbleWindowGeometry) {
+        petSizePx = geometry.petSizePx
+        bubbleBoxWidth = geometry.bubbleWidth
+        bubbleBoxHeight = geometry.bubbleHeight
+        invalidate()
     }
 
     fun reloadPet() {
@@ -631,10 +819,66 @@ private class FloatingPetView(
         reactionTicks = durationTicks.coerceAtLeast(8)
         lookTicks = 0
         if (!bubble.isNullOrBlank() && petStore.loadSettings().showBubbles) {
-            bubbleText = bubble.take(44)
-            bubbleTicks = (durationTicks + 14).coerceAtLeast(28)
+            val clean = SpeechBubbleLayoutMath.sanitizeBubbleText(bubble)
+            if (clean.isNotEmpty()) {
+                bubbleText = clean
+                bubbleTicks = SpeechBubbleLayoutMath.durationTicksForText(clean, durationTicks)
+                rebuildBubbleLayout(clean)
+                onBubbleMeasured(measuredTextWidth, measuredTextHeight)
+            }
         }
         invalidate()
+    }
+
+    private fun clearBubble() {
+        if (bubbleText == null && bubbleLayout == null) return
+        bubbleText = null
+        bubbleLayout = null
+        measuredTextWidth = 0
+        measuredTextHeight = 0
+        bubbleBoxWidth = 0
+        bubbleBoxHeight = 0
+        onBubbleMeasured(0, 0)
+    }
+
+    private fun rebuildBubbleLayout(text: String) {
+        val dm = resources.displayMetrics
+        val density = dm.density
+        val padH = (24 * density).toInt()
+        val minBubbleW = maxOf((112 * density).toInt(), (petSizePx * 0.85f).toInt())
+        val maxBubbleW = minOf((272 * density).toInt(), (dm.widthPixels * 0.82f).toInt()).coerceAtLeast(minBubbleW)
+        val maxTextW = (maxBubbleW - padH).coerceAtLeast((64 * density).toInt())
+
+        val desiredSingleLineW = ceil(StaticLayout.getDesiredWidth(text, bubbleTextPaint).toDouble()).toInt().coerceAtLeast(1)
+        val initialTextW = minOf(desiredSingleLineW, maxTextW)
+        val firstPass = buildStaticLayout(text, initialTextW)
+
+        var maxLineW = 0f
+        for (i in 0 until firstPass.lineCount) {
+            val w = firstPass.getLineWidth(i)
+            if (w > maxLineW) maxLineW = w
+        }
+        val tightTextW = ceil(maxLineW.toDouble()).toInt().coerceIn(1, maxTextW)
+        val finalLayout = if (tightTextW != initialTextW) {
+            buildStaticLayout(text, tightTextW)
+        } else {
+            firstPass
+        }
+
+        bubbleLayout = finalLayout
+        measuredTextWidth = tightTextW
+        measuredTextHeight = finalLayout.height.coerceAtLeast(1)
+    }
+
+    private fun buildStaticLayout(text: String, widthPx: Int): StaticLayout {
+        return StaticLayout.Builder
+            .obtain(text, 0, text.length, bubbleTextPaint, widthPx.coerceAtLeast(1))
+            .setAlignment(Layout.Alignment.ALIGN_CENTER)
+            .setIncludePad(false)
+            .setLineSpacing(0f, 1.15f)
+            .setMaxLines(6)
+            .setEllipsize(TextUtils.TruncateAt.END)
+            .build()
     }
 
     fun lookToward(dx: Float, dy: Float, ticks: Int = 12) {
@@ -650,7 +894,9 @@ private class FloatingPetView(
 
         if (bubbleTicks > 0) {
             bubbleTicks--
-            if (bubbleTicks == 0) bubbleText = null
+            if (bubbleTicks == 0) {
+                clearBubble()
+            }
         }
 
         if (lookTicks > 0) {
@@ -691,14 +937,48 @@ private class FloatingPetView(
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val r = renderer ?: return
-        val topOffset = (42 * resources.displayMetrics.density).toInt()
+        val density = resources.displayMetrics.density
+        val spriteSize = petSizePx.coerceAtMost(minOf(width, height))
+        val petLeft = (width - spriteSize) / 2
+        val petTop = (height - spriteSize).coerceAtLeast(0)
 
-        bubbleText?.let { text ->
-            val rect = RectF(6f, 4f, width - 6f, topOffset - 4f)
-            canvas.drawRoundRect(rect, 22f, 22f, bubbleBgPaint)
-            canvas.drawRoundRect(rect, 22f, 22f, bubbleBorderPaint)
-            val textY = rect.centerY() - (bubbleTextPaint.descent() + bubbleTextPaint.ascent()) / 2f
-            canvas.drawText(text, rect.centerX(), textY, bubbleTextPaint)
+        val layout = bubbleLayout
+        if (layout != null && bubbleBoxWidth > 0 && bubbleBoxHeight > 0) {
+            val outerMargin = 6f * density
+            val tailH = 8f * density
+            val tailHalfW = 7f * density
+            val radius = 16f * density
+
+            val bWidth = bubbleBoxWidth.toFloat().coerceAtMost(width - outerMargin * 2f)
+            val bHeight = bubbleBoxHeight.toFloat().coerceAtMost((petTop - outerMargin - tailH).coerceAtLeast(24f * density))
+            val bLeft = (width - bWidth) / 2f
+            val bTop = (petTop - tailH - 4f * density - bHeight).coerceAtLeast(outerMargin)
+            val bRight = bLeft + bWidth
+            val bBottom = bTop + bHeight
+
+            bubbleRect.set(bLeft, bTop, bRight, bBottom)
+            canvas.drawRoundRect(bubbleRect, radius, radius, bubbleBgPaint)
+            canvas.drawRoundRect(bubbleRect, radius, radius, bubbleBorderPaint)
+
+            // Draw cute pointer tail connecting bubble to pet
+            val cx = width / 2f
+            tailPath.reset()
+            tailPath.moveTo(cx - tailHalfW, bBottom - 1.5f * density)
+            tailPath.lineTo(cx, bBottom + tailH)
+            tailPath.lineTo(cx + tailHalfW, bBottom - 1.5f * density)
+            tailPath.close()
+            canvas.drawPath(tailPath, bubbleBgPaint)
+
+            // Outline only the two outer sides of the pointer tail
+            canvas.drawLine(cx - tailHalfW, bBottom, cx, bBottom + tailH, bubbleBorderPaint)
+            canvas.drawLine(cx, bBottom + tailH, cx + tailHalfW, bBottom, bubbleBorderPaint)
+
+            val textX = bLeft + (bWidth - layout.width) / 2f
+            val textY = bTop + (bHeight - layout.height) / 2f
+            canvas.save()
+            canvas.translate(textX, textY)
+            layout.draw(canvas)
+            canvas.restore()
         }
 
         val src = if (lookTicks > 0 && reactionTicks == 0 && !isDragging) {
@@ -706,7 +986,7 @@ private class FloatingPetView(
         } else {
             r.getSourceRect(currentAction, frameIndex)
         }
-        dstRect.set(0, topOffset, width, height)
+        dstRect.set(petLeft, petTop, petLeft + spriteSize, petTop + spriteSize)
         canvas.drawBitmap(r.rawBitmap(), src, dstRect, null)
     }
 

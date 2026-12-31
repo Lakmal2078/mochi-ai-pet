@@ -22,6 +22,7 @@ class DesktopClientTests(unittest.TestCase):
         reply, mood = local_sinhala_reply("ආයුබෝවන් මෝචි!", "Mochi")
         self.assertEqual(mood, "happy")
         self.assertIn("Mochi", reply)
+        self.assertFalse(any("\u0d80" <= ch <= "\u0dff" for ch in reply))
 
     def test_hybrid_client_offline_fallback_and_cache(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -14,6 +14,7 @@ import com.mochipet.overlay.AppCategory
 import com.mochipet.overlay.OverlayBoundsMath
 import com.mochipet.overlay.ReactionCooldownGate
 import com.mochipet.overlay.ShakeDetector
+import com.mochipet.overlay.SpeechBubbleLayoutMath
 import com.mochipet.overlay.TapComboDetector
 import com.mochipet.sprite.SpriteSheetMath
 import org.json.JSONObject
@@ -118,7 +119,7 @@ class MochiUnitTest {
 
         val morning = ActivityMapper.reactionFor(ActivityTrigger.SCREEN_UNLOCK, pack, hourOfDay = 8)
         assertEquals(PetAction.WAVE, morning.action)
-        assertTrue(morning.bubble.contains("සුබ උදෑසනක්"))
+        assertTrue(morning.bubble.contains("Good morning!"))
 
         val feed = ActivityMapper.reactionFor(ActivityTrigger.FEED, pack)
         assertTrue(feed.energyDelta > 0 && feed.affectionDelta > 0)
@@ -173,9 +174,139 @@ class MochiUnitTest {
             assertTrue(m.shortName.isNotBlank())
             assertTrue(m.personality.tap.isNotEmpty())
             assertTrue(m.personality.coding.isNotEmpty())
+            val allBubbleLines = listOf(
+                m.personality.tap,
+                m.personality.pet,
+                m.personality.drag,
+                m.personality.dizzy,
+                m.personality.charging,
+                m.personality.unplugged,
+                m.personality.lowBattery,
+                m.personality.unlock,
+                m.personality.music,
+                m.personality.coding,
+                m.personality.gaming,
+                m.personality.chatting,
+                m.personality.offline,
+                m.personality.online,
+                m.personality.feed,
+                m.personality.sleep,
+            ).flatten()
+            allBubbleLines.forEach { line ->
+                assertFalse(
+                    "Speech bubble in ${dir.name} must be strictly English, found: $line",
+                    line.any { ch -> ch in '\u0D80'..'\u0DFF' },
+                )
+            }
             parsed.add(m.id)
         }
         assertEquals(expectedIds, parsed)
+    }
+
+    @Test
+    fun allActivityTriggersAndLocalRepliesAreStrictlyEnglish() {
+        val defaultPack = PetPackManifest(id = "mochi-cat", displayName = "Mochi Cat", shortName = "Mochi", species = "cat")
+        ActivityTrigger.entries.forEach { trigger ->
+            for (hour in listOf(8, 14, 19, 23)) {
+                val bubble = ActivityMapper.reactionFor(trigger, defaultPack, seed = 0, hourOfDay = hour).bubble
+                assertFalse("Bubble for $trigger contained Sinhala: $bubble", bubble.any { it in '\u0D80'..'\u0DFF' })
+            }
+        }
+        listOf("hello", "sleep", "code", "music", "game", "food", "name", "love", "random").forEach { prompt ->
+            val reply = LocalPersonality.reply(prompt, "Mochi", defaultPack).text
+            assertFalse("Local reply for '$prompt' contained Sinhala: $reply", reply.any { it in '\u0D80'..'\u0DFF' })
+        }
+    }
+
+    @Test
+    fun speechBubbleLayoutDynamicallyExpandsAndPreservesPetAnchor() {
+        val longMsg = "Hello there! This is a much longer speech bubble message that previously would have been cut off after forty-four characters."
+        val sanitized = SpeechBubbleLayoutMath.sanitizeBubbleText(longMsg)
+        assertEquals(longMsg, sanitized)
+        assertTrue(SpeechBubbleLayoutMath.durationTicksForText(longMsg, 20) > SpeechBubbleLayoutMath.durationTicksForText("Hi!", 20))
+
+        val veryLong = "a".repeat(300)
+        val trimmed = SpeechBubbleLayoutMath.sanitizeBubbleText(veryLong)
+        assertEquals(SpeechBubbleLayoutMath.DEFAULT_MAX_CHARS, trimmed.length)
+        assertTrue(trimmed.endsWith("…"))
+
+        // Collapsed state (no bubble) matches petSizePx x petSizePx
+        val collapsed = SpeechBubbleLayoutMath.computeGeometry(
+            petSizePx = 300,
+            currentX = 200,
+            currentY = 600,
+            currentWidth = 300,
+            currentHeight = 300,
+            screenWidth = 1080,
+            screenHeight = 2400,
+            measuredTextWidth = 0,
+            measuredTextHeight = 0,
+            horizontalPadPx = 48,
+            verticalPadPx = 32,
+            minBubbleWidthPx = 260,
+            maxBubbleWidthPx = 680,
+            minBubbleHeightPx = 80,
+            tailHeightPx = 18,
+            bubbleGapPx = 10,
+            outerMarginPx = 12,
+        )
+        assertEquals(300, collapsed.windowWidth)
+        assertEquals(300, collapsed.windowHeight)
+        assertEquals(200, collapsed.windowX)
+        assertEquals(600, collapsed.windowY)
+
+        // Expanded multi-line bubble grows wider and taller while keeping pet's bottom-center anchored
+        val expanded = SpeechBubbleLayoutMath.computeGeometry(
+            petSizePx = 300,
+            currentX = collapsed.windowX,
+            currentY = collapsed.windowY,
+            currentWidth = collapsed.windowWidth,
+            currentHeight = collapsed.windowHeight,
+            screenWidth = 1080,
+            screenHeight = 2400,
+            measuredTextWidth = 520,
+            measuredTextHeight = 140,
+            horizontalPadPx = 48,
+            verticalPadPx = 32,
+            minBubbleWidthPx = 260,
+            maxBubbleWidthPx = 680,
+            minBubbleHeightPx = 80,
+            tailHeightPx = 18,
+            bubbleGapPx = 10,
+            outerMarginPx = 12,
+        )
+        assertEquals(568, expanded.bubbleWidth)
+        assertEquals(172, expanded.bubbleHeight)
+        assertTrue(expanded.windowWidth > 300)
+        assertTrue(expanded.windowHeight > 300)
+        // Bottom-center stays anchored at (200 + 150 = 350, 600 + 300 = 900)
+        assertEquals(350, expanded.windowX + expanded.windowWidth / 2)
+        assertEquals(900, expanded.windowY + expanded.windowHeight)
+
+        // Near top-left screen edge: clamps safely inside [0, screenWidth] x [0, screenHeight]
+        val clamped = SpeechBubbleLayoutMath.computeGeometry(
+            petSizePx = 300,
+            currentX = 0,
+            currentY = 20,
+            currentWidth = 300,
+            currentHeight = 300,
+            screenWidth = 1080,
+            screenHeight = 2400,
+            measuredTextWidth = 520,
+            measuredTextHeight = 160,
+            horizontalPadPx = 48,
+            verticalPadPx = 32,
+            minBubbleWidthPx = 260,
+            maxBubbleWidthPx = 680,
+            minBubbleHeightPx = 80,
+            tailHeightPx = 18,
+            bubbleGapPx = 10,
+            outerMarginPx = 12,
+        )
+        assertTrue(clamped.windowX >= 0)
+        assertTrue(clamped.windowY >= 0)
+        assertTrue(clamped.windowX + clamped.windowWidth <= 1080)
+        assertTrue(clamped.windowY + clamped.windowHeight <= 2400)
     }
 
     @Test

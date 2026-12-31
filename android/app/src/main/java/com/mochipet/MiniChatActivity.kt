@@ -202,7 +202,7 @@ private fun MiniChatOverlayDialog(
                                     Intent(context, PetOverlayService::class.java).apply {
                                         action = PetOverlayService.ACTION_REACT
                                         putExtra(PetOverlayService.EXTRA_PET_ACTION, PetAction.RUNNING.name)
-                                        putExtra(PetOverlayService.EXTRA_BUBBLE, "හිතනවා... ✨")
+                                        putExtra(PetOverlayService.EXTRA_BUBBLE, "Thinking... ✨")
                                     },
                                 )
                             }

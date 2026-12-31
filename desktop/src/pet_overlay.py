@@ -3,7 +3,7 @@ from __future__ import annotations
 import sys
 from typing import Tuple
 from PySide6.QtCore import Qt, QTimer, QRect
-from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPen, QPixmap
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget
 
 from .chat_window import MochiChatSettingsWindow
@@ -23,6 +23,42 @@ def clamp_desktop_position(
     max_x = max(0, screen_w - pet_w)
     max_y = max(0, screen_h - pet_h)
     return (max(0, min(x, max_x)), max(0, min(y, max_y)))
+
+
+def compute_desktop_bubble_geometry(
+    pet_w: int,
+    pet_h: int,
+    cur_x: int,
+    cur_y: int,
+    cur_w: int,
+    cur_h: int,
+    screen_w: int,
+    screen_h: int,
+    text_w: int,
+    text_h: int,
+    pad_h: int = 20,
+    pad_v: int = 14,
+    min_bubble_w: int = 120,
+    max_bubble_w: int = 300,
+    min_bubble_h: int = 34,
+    gap: int = 8,
+    margin: int = 6,
+) -> Tuple[int, int, int, int, int, int]:
+    """Compute (win_x, win_y, win_w, win_h, bubble_w, bubble_h) preserving pet's bottom-center."""
+    if text_w <= 0 or text_h <= 0:
+        new_w, new_h, bubble_w, bubble_h = pet_w, pet_h, 0, 0
+    else:
+        bubble_w = max(min_bubble_w, min(text_w + pad_h, max_bubble_w))
+        bubble_h = max(min_bubble_h, text_h + pad_v)
+        new_w = max(pet_w, bubble_w + margin * 2)
+        new_h = pet_h + bubble_h + gap + margin
+
+    prev_cx = cur_x + cur_w // 2
+    prev_bottom = cur_y + cur_h
+    target_x = prev_cx - new_w // 2
+    target_y = prev_bottom - new_h
+    clamped_x, clamped_y = clamp_desktop_position(target_x, target_y, new_w, new_h, screen_w, screen_h)
+    return (clamped_x, clamped_y, new_w, new_h, bubble_w, bubble_h)
 
 
 class DesktopPetOverlay(QWidget):
@@ -46,6 +82,8 @@ class DesktopPetOverlay(QWidget):
         self.walk_dir = 1
         self.bubble = ""
         self.bubble_ticks = 0
+        self.bubble_w = 0
+        self.bubble_h = 0
         self.reaction_ticks = 0
         self.drag_offset = None
         self.chat_win = None
@@ -84,11 +122,66 @@ class DesktopPetOverlay(QWidget):
         data = self.sync.pull_sync()
         self.say("Synced! ✨" if data else "Offline mode active 🐾", action="ready")
 
+    def _pet_size(self) -> Tuple[int, int]:
+        return (int(192 * self.settings.scale), int(208 * self.settings.scale))
+
+    def _bubble_font(self) -> QFont:
+        return QFont("Sans", max(9, int(9.5 * self.settings.scale)))
+
     def _apply_scale(self) -> None:
-        w = int(192 * self.settings.scale)
-        h = int(248 * self.settings.scale)
-        self.resize(w, h)
-        self._clamp_to_screen()
+        self._update_window_for_bubble()
+
+    def _update_window_for_bubble(self) -> None:
+        pet_w, pet_h = self._pet_size()
+        sw, sh = self._screen_size()
+        pad_h = int(20 * self.settings.scale)
+        pad_v = int(14 * self.settings.scale)
+        gap = int(8 * self.settings.scale)
+        margin = int(6 * self.settings.scale)
+        min_bw = max(int(120 * self.settings.scale), int(pet_w * 0.75))
+        max_bw = max(min_bw, min(int(300 * self.settings.scale), int(sw * 0.6)))
+        min_bh = int(34 * self.settings.scale)
+
+        text_w = 0
+        text_h = 0
+        if self.bubble:
+            fm = QFontMetrics(self._bubble_font())
+            max_text_w = max(60, max_bw - pad_h)
+            bounds = fm.boundingRect(
+                QRect(0, 0, max_text_w, 1000),
+                int(Qt.TextFlag.TextWordWrap | Qt.AlignmentFlag.AlignCenter),
+                self.bubble,
+            )
+            text_w = bounds.width() + 4
+            text_h = bounds.height() + 4
+
+        cur_w = self.width() if self.width() > 0 else pet_w
+        cur_h = self.height() if self.height() > 0 else pet_h
+        nx, ny, nw, nh, bw, bh = compute_desktop_bubble_geometry(
+            pet_w=pet_w,
+            pet_h=pet_h,
+            cur_x=self.x(),
+            cur_y=self.y(),
+            cur_w=cur_w,
+            cur_h=cur_h,
+            screen_w=sw,
+            screen_h=sh,
+            text_w=text_w,
+            text_h=text_h,
+            pad_h=pad_h,
+            pad_v=pad_v,
+            min_bubble_w=min_bw,
+            max_bubble_w=max_bw,
+            min_bubble_h=min_bh,
+            gap=gap,
+            margin=margin,
+        )
+        self.bubble_w = bw
+        self.bubble_h = bh
+        if self.width() != nw or self.height() != nh:
+            self.resize(nw, nh)
+        if self.x() != nx or self.y() != ny:
+            self.move(nx, ny)
 
     def _screen_size(self) -> Tuple[int, int]:
         screen = QApplication.primaryScreen()
@@ -117,6 +210,7 @@ class DesktopPetOverlay(QWidget):
             self.bubble_ticks -= 1
             if self.bubble_ticks == 0:
                 self.bubble = ""
+                self._update_window_for_bubble()
         if self.reaction_ticks > 0:
             self.reaction_ticks -= 1
             if self.reaction_ticks == 0:
@@ -139,29 +233,52 @@ class DesktopPetOverlay(QWidget):
         self.update()
 
     def say(self, text: str, action: str = "wave") -> None:
-        self.bubble = text[:110]
-        self.bubble_ticks = 45
+        clean = " ".join(text.split()).strip()
+        if len(clean) > 220:
+            clean = clean[:219].rstrip() + "…"
+        self.bubble = clean
+        self.bubble_ticks = max(38, min(75, 36 + len(clean) // 4))
         self.action = action
         self.reaction_ticks = 16
+        self._update_window_for_bubble()
         self.sync.notify_antigravity_pet(action)
         self.update()
 
     def paintEvent(self, event) -> None:
         p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        top_pad = int(40 * self.settings.scale)
+        pet_w, pet_h = self._pet_size()
+        pet_x = (self.width() - pet_w) // 2
+        pet_y = max(0, self.height() - pet_h)
 
-        if self.bubble:
+        if self.bubble and self.bubble_w > 0 and self.bubble_h > 0:
+            margin = int(6 * self.settings.scale)
+            gap = int(8 * self.settings.scale)
+            pad_h = int(20 * self.settings.scale)
+            pad_v = int(14 * self.settings.scale)
+            bx = (self.width() - self.bubble_w) // 2
+            by = max(margin, pet_y - gap - self.bubble_h)
             p.setPen(QPen(QColor("#f2b8c1"), 1.5))
-            p.setBrush(QColor(255, 250, 247, 240))
-            p.drawRoundedRect(4, 2, self.width() - 8, top_pad - 4, 12, 12)
+            p.setBrush(QColor(255, 250, 247, 244))
+            p.drawRoundedRect(bx, by, self.bubble_w, self.bubble_h, 14, 14)
             p.setPen(QColor("#493642"))
-            p.setFont(QFont("Sans", max(8, int(8 * self.settings.scale))))
-            p.drawText(10, 4, self.width() - 20, top_pad - 8, Qt.TextFlag.TextWordWrap, self.bubble)
+            p.setFont(self._bubble_font())
+            text_rect = QRect(
+                bx + pad_h // 2,
+                by + pad_v // 2,
+                max(20, self.bubble_w - pad_h),
+                max(16, self.bubble_h - pad_v),
+            )
+            p.drawText(
+                text_rect,
+                int(Qt.TextFlag.TextWordWrap | Qt.AlignmentFlag.AlignCenter),
+                self.bubble,
+            )
 
         if not self.pixmap.isNull():
             sx, sy, sw, sh = cell_rect(self.action, self.frame, self.pixmap.width(), self.pixmap.height())
-            dst = QRect(0, top_pad, self.width(), self.height() - top_pad)
+            dst = QRect(pet_x, pet_y, pet_w, pet_h)
             p.drawPixmap(dst, self.pixmap, QRect(sx, sy, sw, sh))
 
     def mousePressEvent(self, event) -> None:

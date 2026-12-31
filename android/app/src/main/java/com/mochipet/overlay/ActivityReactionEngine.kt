@@ -79,7 +79,7 @@ object ActivityMapper {
             ActivityTrigger.LONG_PRESS -> ReactionOutcome(
                 action = PetAction.NEEDS_INPUT,
                 mood = "needs_input",
-                bubble = "${pack.shortName}: මොනවද කරන්න ඕනෙ? ✨",
+                bubble = "${pack.shortName}: What should we do? ✨",
                 durationTicks = 24,
             )
 
@@ -108,10 +108,10 @@ object ActivityMapper {
 
             ActivityTrigger.SCREEN_UNLOCK -> {
                 val timeGreeting = when (hourOfDay) {
-                    in 5..11 -> "සුබ උදෑසනක්! "
-                    in 12..16 -> "සුබ දහවලක්! "
-                    in 17..21 -> "සුබ සන්ධ්‍යාවක්! "
-                    else -> "රෑ වෙලා නේද? "
+                    in 5..11 -> "Good morning! "
+                    in 12..16 -> "Good afternoon! "
+                    in 17..21 -> "Good evening! "
+                    else -> "Up late tonight? "
                 }
                 ReactionOutcome(
                     action = PetAction.WAVE,

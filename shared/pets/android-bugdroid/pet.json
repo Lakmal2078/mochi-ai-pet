@@ -1,6 +1,6 @@
 {
   "id": "android-bugdroid",
-  "displayName": "Bugdroid (බග්ඩ්‍රොයිඩ්)",
+  "displayName": "Bugdroid",
   "shortName": "Bugdroid",
   "species": "android",
   "description": "Classic friendly green Android robot mascot",
@@ -10,21 +10,21 @@
   "spritesheetPath": "spritesheet.png",
   "personality": {
     "role": "friendly, helpful green Android robot companion",
-    "tap": ["Droid! හෙලෝ! 🤖💚", "All systems green! ✨", "Antenna wiggle! 📡"],
+    "tap": ["Droid! Hello! 🤖💚", "All systems green! ✨", "Antenna wiggle! 📡"],
     "pet": ["Bzzzt~ Happiness level 100%! 💚🤖", "Android joy! ✨"],
     "drag": ["Moving widget! 🤖🚀", "Airborne Droid! ✨"],
     "dizzy": ["Whoa! Accelerometer dizzy! 😵‍💫", "Rebooting balance! 🌀"],
     "charging": ["Fast charging connected! ⚡🤖"],
     "unplugged": ["Unplugged and ready! 🔋💚"],
-    "lowBattery": ["Battery Saver needed! චාජ් කරන්න! 🪫"],
-    "unlock": ["Screen unlocked! ආයුබෝවන්! 🤖✨"],
+    "lowBattery": ["Battery Saver needed! Please charge! 🪫"],
+    "unlock": ["Screen unlocked! Welcome back! 🤖✨"],
     "music": ["Playing beats! 🎵🤖"],
     "coding": ["Gradle build green! 💻💚"],
     "gaming": ["Game Mode ON! 🎮🤖"],
     "chatting": ["New notification vibes! 💬"],
-    "offline": ["Airplane mode? නෙට්වර්ක් නෑ 📡"],
-    "online": ["Connected! Online! 🌐💚"],
-    "feed": ["Android Pie / Cupcake! 🧁💚"],
+    "offline": ["Airplane mode? No network detected 📡"],
+    "online": ["Connected! Back online! 🌐💚"],
+    "feed": ["Android Pie and Cupcake! 🧁💚"],
     "sleep": ["Doze mode activated... 💤🤖"]
   }
 }

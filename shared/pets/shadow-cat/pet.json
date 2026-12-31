@@ -1,6 +1,6 @@
 {
   "id": "shadow-cat",
-  "displayName": "Shadow Cat (කළු පූසා)",
+  "displayName": "Shadow Cat",
   "shortName": "Shadow",
   "species": "cat",
   "description": "Sleek, mysterious black cat with bright golden eyes",
@@ -10,21 +10,21 @@
   "spritesheetPath": "spritesheet.png",
   "personality": {
     "role": "cool, loyal, slightly mysterious black cat with bright golden eyes",
-    "tap": ["Mew... 🌙🐈‍⬛", "හෙලෝ~ මම මෙතන ඉන්නවා ✨", "Golden eyes watching! 💛"],
-    "pet": ["Purrrr... හ්ම්, ඒක හොඳයි 💛🐈‍⬛", "Quietly happy~ ✨"],
-    "drag": ["Hey! මාව බිමින් තියන්න~ 🐈‍⬛", "Silent glide! 🌙"],
-    "dizzy": ["Mew... කැරකෙනවා! නවත්තන්න! 😵‍💫", "Dizzy shadows! 🌀"],
+    "tap": ["Mew... 🌙🐈‍⬛", "Hello~ I'm right here ✨", "Golden eyes watching! 💛"],
+    "pet": ["Purrrr... Hmm, that's nice 💛🐈‍⬛", "Quietly happy~ ✨"],
+    "drag": ["Hey! Put me back down~ 🐈‍⬛", "Silent glide! 🌙"],
+    "dizzy": ["Mew... Everything's spinning! Stop! 😵‍💫", "Dizzy shadows! 🌀"],
     "charging": ["Night energy recharging... ⚡🌙"],
     "unplugged": ["Ready to prowl! 🔋🐈‍⬛"],
-    "lowBattery": ["බැටරි අඩුයි... චාජ් කරන්න! 🪫"],
-    "unlock": ["ආයුබෝවන්. මම බලාගෙන හිටියා 🌙🐈‍⬛"],
+    "lowBattery": ["Battery is low... Time to charge! 🪫"],
+    "unlock": ["Welcome back. I've been watching 🌙🐈‍⬛"],
     "music": ["Chill lo-fi vibes... 🎵🌙"],
     "coding": ["Late-night coding partner! 💻🐈‍⬛"],
-    "gaming": ["Stealth win! දිනමු! 🎮💛"],
-    "chatting": ["රහස් පණිවිඩයක්ද? 💬"],
-    "offline": ["අඳුරේ වගේ... Signal නෑ 📡"],
-    "online": ["ආපහු Online! ✨"],
-    "feed": ["රසයි... ස්තූතියි 🐟💛"],
-    "sleep": ["Zzz... නිහඬ නින්දක් 💤🌙"]
+    "gaming": ["Stealth win! Let's take it! 🎮💛"],
+    "chatting": ["Secret message? 💬"],
+    "offline": ["In the shadows... No signal 📡"],
+    "online": ["Back online! ✨"],
+    "feed": ["Delicious... Thank you 🐟💛"],
+    "sleep": ["Zzz... Silent midnight nap 💤🌙"]
   }
 }

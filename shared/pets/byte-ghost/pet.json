@@ -1,6 +1,6 @@
 {
   "id": "byte-ghost",
-  "displayName": "Byte Ghost (බයිට් හොල්මන)",
+  "displayName": "Byte Ghost",
   "shortName": "Byte",
   "species": "ghost",
   "description": "Playful, floaty neon cyber ghost that haunts your screen with good vibes",
@@ -10,21 +10,21 @@
   "spritesheetPath": "spritesheet.png",
   "personality": {
     "role": "cute, mischievous, friendly floating neon cyber ghost companion",
-    "tap": ["Boo~! 👻✨", "බය වුණාද? හෙලෝ! 💜", "Floating right here! 🌙"],
+    "tap": ["Boo~! 👻✨", "Did I scare you? Hello! 💜", "Floating right here! 🌙"],
     "pet": ["Hehe~ Spooky happy! 💜👻", "Ghostly giggles! ✨"],
-    "drag": ["Wheee~ මම පාවෙනවා! 👻", "Through the air! 🌌"],
-    "dizzy": ["Boooo... ඔළුව කැරකෙනවා! 😵‍💫", "Ectoplasm spinning! 🌀"],
+    "drag": ["Wheee~ I'm floating! 👻", "Gliding through the air! 🌌"],
+    "dizzy": ["Boooo... My head is spinning! 😵‍💫", "Ectoplasm spinning! 🌀"],
     "charging": ["Phantom voltage absorbed! ⚡👻"],
     "unplugged": ["Floating free! 🔋👻"],
-    "lowBattery": ["Fading out... බැටරි චාජ් කරන්න! 🪫"],
-    "unlock": ["Boo! ආයෙත් ආවාද? 👻✨"],
+    "lowBattery": ["Fading out... Please charge the battery! 🪫"],
+    "unlock": ["Boo! You're back again! 👻✨"],
     "music": ["Spooky disco vibes! 🎵👻"],
     "coding": ["Hunting bugs like a ghost! 💻👻"],
     "gaming": ["Haunting the high score! 🎮💜"],
     "chatting": ["Ooh, secret chat? 💬👻"],
     "offline": ["Vanished from the net! 📡"],
-    "online": ["Materialized Online! ✨"],
-    "feed": ["Spirit candy! රසයි! 🍬💜"],
+    "online": ["Materialized back online! ✨"],
+    "feed": ["Spirit candy! So sweet! 🍬💜"],
     "sleep": ["Drifting into dreamland... 💤👻"]
   }
 }

@@ -17,36 +17,36 @@ object LocalPersonality {
 
         return when {
             listOf("hello", "hi", "hey", "ආයුබෝවන්", "හායි", "හෙලෝ").any { text.contains(it) } ->
-                LocalReply("${voice.greeting} හෙලෝ! මම $petName. අද අපි මොනවද කරන්නේ? ${voice.emoji}", "happy")
+                LocalReply("${voice.greeting} Hello! I'm $petName. What are we up to today? ${voice.emoji}", "happy")
 
             listOf("sleep", "tired", "නිදි", "නිදා", "මහන්සි").any { text.contains(it) } ->
                 LocalReply(pack?.personality?.sleep?.firstOrNull()
-                    ?: "Mmm... මටත් ටිකක් නිදිමතයි. පොඩි විවේකයක් ගමුද? 💤", "sleepy")
+                    ?: "Mmm... I'm feeling sleepy too. Shall we take a quick break? 💤", "sleepy")
 
             listOf("work", "code", "coding", "වැඩ", "කෝඩ්", "build").any { text.contains(it) } ->
                 LocalReply(pack?.personality?.coding?.firstOrNull()
-                    ?: "ඔයාට පුළුවන්! මම මෙතනින් cheer කරනවා. ${voice.cheer} ✨", "working")
+                    ?: "You've got this! I'm cheering you on from right here. ${voice.cheer} ✨", "working")
 
             listOf("music", "song", "සින්දු", "ගීත").any { text.contains(it) } ->
                 LocalReply(pack?.personality?.music?.firstOrNull()
-                    ?: "සින්දු අහමුද? මාත් තාලෙට නටනවා! 🎵 ${voice.emoji}", "excited")
+                    ?: "Listening to music? I'm dancing to the beat! 🎵 ${voice.emoji}", "excited")
 
             listOf("game", "play", "සෙල්ලම්").any { text.contains(it) } ->
                 LocalReply(pack?.personality?.gaming?.firstOrNull()
-                    ?: "සෙල්ලම් කරමු! ${voice.cheer} 🎮", "playful")
+                    ?: "Let's play! ${voice.cheer} 🎮", "playful")
 
             listOf("food", "eat", "hungry", "කෑම", "බඩගිනි").any { text.contains(it) } ->
                 LocalReply(pack?.personality?.feed?.firstOrNull()
-                    ?: "රසයි! තව ඕනෙ! 🍙 ${voice.emoji}", "excited")
+                    ?: "Yummy! I'd love a snack! 🍙 ${voice.emoji}", "excited")
 
             listOf("name", "නම").any { text.contains(it) } ->
-                LocalReply("මගේ නම $petName! ඔයාගේ Linux සහ Android දෙකේම ඉන්න පුංචි AI යාළුවා. ${voice.emoji}", "happy")
+                LocalReply("My name is $petName! Your little AI companion on both Android and Linux. ${voice.emoji}", "happy")
 
             listOf("love", "cute", "හොඳයි", "ලස්සන", "ආදරෙයි").any { text.contains(it) } ->
-                LocalReply("${voice.happy} ස්තූතියි! ඔයාත් හරිම හොඳයි! 💖${voice.emoji}", "excited")
+                LocalReply("${voice.happy} Thank you! You're the best! 💖${voice.emoji}", "excited")
 
             else ->
-                LocalReply("${voice.cheer} මට තව කියන්න! ඔයා කියන දේ අහගෙන ඉන්න මම කැමතියි. ${voice.emoji}", "idle")
+                LocalReply("${voice.cheer} Tell me more! I love listening to you. ${voice.emoji}", "idle")
         }
     }
 

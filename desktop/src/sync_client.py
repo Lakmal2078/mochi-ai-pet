@@ -16,16 +16,16 @@ from .config import DB_FILE, DesktopSettings
 def local_sinhala_reply(message: str, pet_name: str = "Mochi") -> Tuple[str, str]:
     text = message.lower()
     if any(w in text for w in ("hello", "hi", "hey", "ආයුබෝවන්", "හායි", "හෙලෝ")):
-        return (f"Mrrp! හෙලෝ! මම {pet_name}. අද අපි මොනවද කරන්නේ? ฅ^•ﻌ•^ฅ", "happy")
+        return (f"Mrrp! Hello! I'm {pet_name}. What are we up to today? ฅ^•ﻌ•^ฅ", "happy")
     if any(w in text for w in ("sleep", "tired", "නිදි", "නිදා", "මහන්සි")):
-        return ("Mmm... මටත් ටිකක් නිදිමතයි. පොඩි විවේකයක් ගමුද? 💤", "sleepy")
+        return ("Mmm... I'm feeling sleepy too. Shall we take a quick break? 💤", "sleepy")
     if any(w in text for w in ("work", "code", "coding", "වැඩ", "කෝඩ්", "build")):
-        return ("ඔයාට පුළුවන්! මම මෙතනින් cheer කරනවා. Nyaa! ✨", "working")
+        return ("You've got this! I'm cheering you on from right here. Nyaa! ✨", "working")
     if any(w in text for w in ("name", "නම")):
-        return (f"මගේ නම {pet_name}! ඔයාගේ Linux සහ Android දෙකේම ඉන්න පුංචි AI යාළුවා. 🐾", "happy")
+        return (f"My name is {pet_name}! Your little AI companion on Linux and Android. 🐾", "happy")
     if any(w in text for w in ("love", "cute", "හොඳයි", "ලස්සන", "ආදරෙයි")):
-        return ("Purrr~ ස්තූතියි! ඔයාත් හරිම හොඳයි! 💖🐾", "excited")
-    return ("Nyaa~ මට තව කියන්න! ඔයා කියන දේ අහගෙන ඉන්න මම කැමතියි. 🐾", "idle")
+        return ("Purrr~ Thank you! You're the best! 💖🐾", "excited")
+    return ("Nyaa~ Tell me more! I love listening to you. 🐾", "idle")
 
 
 @dataclass
