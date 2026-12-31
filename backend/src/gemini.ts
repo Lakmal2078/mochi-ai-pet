@@ -9,6 +9,7 @@ export interface AiChatResponse {
 }
 
 const VALID_MOODS = new Set<PetMood>(["idle", "happy", "sleepy", "working", "excited", "dizzy"]);
+const GEMINI_TIMEOUT_MS = 20_000;
 
 export async function generatePetReply(
   env: Env,
@@ -18,33 +19,30 @@ export async function generatePetReply(
   userMessage: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<AiChatResponse> {
-  if (!env.GEMINI_API_KEY) {
+  const fallback = (): AiChatResponse => {
     const local = buildLocalFallbackReply(userMessage, state.pet_name);
     return { reply: local.reply, mood: local.mood, memory: null, provider: "fallback" };
-  }
+  };
+
+  if (!env.GEMINI_API_KEY) return fallback();
 
   const model = env.GEMINI_MODEL || "gemini-2.5-flash";
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
-
   const contents = [
-    ...history.slice(-12).map((m) => ({
-      role: m.role === "assistant" ? "model" : "user",
-      parts: [{ text: m.content }],
+    ...history.slice(-12).map((message) => ({
+      role: message.role === "assistant" ? "model" : "user",
+      parts: [{ text: message.content }],
     })),
-    {
-      role: "user",
-      parts: [{ text: userMessage }],
-    },
+    { role: "user", parts: [{ text: userMessage }] },
   ];
 
   try {
     const response = await fetchImpl(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
+      signal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
       body: JSON.stringify({
-        systemInstruction: {
-          parts: [{ text: buildSystemPrompt(state, memories) }],
-        },
+        systemInstruction: { parts: [{ text: buildSystemPrompt(state, memories) }] },
         contents,
         generationConfig: {
           temperature: 0.8,
@@ -54,17 +52,13 @@ export async function generatePetReply(
       }),
     });
 
-    if (!response.ok) {
-      throw new Error(`Gemini HTTP ${response.status}`);
-    }
+    if (!response.ok) throw new Error(`Gemini HTTP ${response.status}`);
 
     const data = (await response.json()) as {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
     };
     const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
-    if (!rawText) {
-      throw new Error("Empty Gemini response");
-    }
+    if (!rawText) throw new Error("Empty Gemini response");
 
     const parsed = JSON.parse(rawText) as {
       reply?: unknown;
@@ -72,15 +66,14 @@ export async function generatePetReply(
       memory?: unknown;
     };
 
-    const reply = typeof parsed.reply === "string" && parsed.reply.trim()
-      ? parsed.reply.trim()
-      : buildLocalFallbackReply(userMessage, state.pet_name).reply;
-
+    const reply =
+      typeof parsed.reply === "string" && parsed.reply.trim()
+        ? parsed.reply.trim().slice(0, 2000)
+        : buildLocalFallbackReply(userMessage, state.pet_name).reply;
     const mood: PetMood =
       typeof parsed.mood === "string" && VALID_MOODS.has(parsed.mood as PetMood)
         ? (parsed.mood as PetMood)
         : "happy";
-
     const memory =
       typeof parsed.memory === "string" && parsed.memory.trim().length > 2
         ? parsed.memory.trim().slice(0, 200)
@@ -88,7 +81,6 @@ export async function generatePetReply(
 
     return { reply, mood, memory, provider: "gemini" };
   } catch {
-    const local = buildLocalFallbackReply(userMessage, state.pet_name);
-    return { reply: local.reply, mood: local.mood, memory: null, provider: "fallback" };
+    return fallback();
   }
 }
