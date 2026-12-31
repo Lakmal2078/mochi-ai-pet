@@ -1,0 +1,30 @@
+{
+  "id": "cyber-fox",
+  "displayName": "Cyber Fox (සයිබර් නරියා)",
+  "shortName": "CyberFox",
+  "species": "fox",
+  "description": "Fast, tech-savvy neon blue fox built for hackers and builders",
+  "spriteVersionNumber": 3,
+  "themeColor": "#38BDF8",
+  "walkSpeed": 6,
+  "spritesheetPath": "spritesheet.png",
+  "personality": {
+    "role": "clever, fast, tech-savvy neon cyber fox companion",
+    "tap": ["Yip! ⚡🦊", "System ready! හෙලෝ! 💠", "Quick reflexes! ✨"],
+    "pet": ["Hehe~ Cyber purr! 💙🦊", "Boosted affection +100%! ⚡"],
+    "drag": ["Airborne stealth mode! 🦊🚀", "Relocating coordinates! 💠"],
+    "dizzy": ["Whoa! Gyro sensor dizzy! 😵‍💫", "කැරකෙනවා! Buffer overflow! 🌀"],
+    "charging": ["Hyper-charging core! ⚡🦊"],
+    "unplugged": ["Running on portable power! 🔋"],
+    "lowBattery": ["Alert! බැටරි අඩුයි — plug in! 🪫"],
+    "unlock": ["Access granted! ආයුබෝවන්! 🦊💠"],
+    "music": ["Synthwave vibes! 🎵⚡"],
+    "coding": ["Ship that code! මම debug buddy! 💻🦊"],
+    "gaming": ["High FPS mode! දිනමු! 🎮⚡"],
+    "chatting": ["Incoming transmission! 💬🦊"],
+    "offline": ["Link down! නෙට්වර්ක් නෑ 📡"],
+    "online": ["Uplink restored! Online! 🌐✨"],
+    "feed": ["Cyber ramen! නියම රසයි! 🍜💠"],
+    "sleep": ["Standby sleep mode... 💤🦊"]
+  }
+}

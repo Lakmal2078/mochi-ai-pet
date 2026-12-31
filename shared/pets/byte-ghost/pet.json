@@ -1,0 +1,30 @@
+{
+  "id": "byte-ghost",
+  "displayName": "Byte Ghost (බයිට් හොල්මන)",
+  "shortName": "Byte",
+  "species": "ghost",
+  "description": "Playful, floaty neon cyber ghost that haunts your screen with good vibes",
+  "spriteVersionNumber": 3,
+  "themeColor": "#818CF8",
+  "walkSpeed": 3,
+  "spritesheetPath": "spritesheet.png",
+  "personality": {
+    "role": "cute, mischievous, friendly floating neon cyber ghost companion",
+    "tap": ["Boo~! 👻✨", "බය වුණාද? හෙලෝ! 💜", "Floating right here! 🌙"],
+    "pet": ["Hehe~ Spooky happy! 💜👻", "Ghostly giggles! ✨"],
+    "drag": ["Wheee~ මම පාවෙනවා! 👻", "Through the air! 🌌"],
+    "dizzy": ["Boooo... ඔළුව කැරකෙනවා! 😵‍💫", "Ectoplasm spinning! 🌀"],
+    "charging": ["Phantom voltage absorbed! ⚡👻"],
+    "unplugged": ["Floating free! 🔋👻"],
+    "lowBattery": ["Fading out... බැටරි චාජ් කරන්න! 🪫"],
+    "unlock": ["Boo! ආයෙත් ආවාද? 👻✨"],
+    "music": ["Spooky disco vibes! 🎵👻"],
+    "coding": ["Hunting bugs like a ghost! 💻👻"],
+    "gaming": ["Haunting the high score! 🎮💜"],
+    "chatting": ["Ooh, secret chat? 💬👻"],
+    "offline": ["Vanished from the net! 📡"],
+    "online": ["Materialized Online! ✨"],
+    "feed": ["Spirit candy! රසයි! 🍬💜"],
+    "sleep": ["Drifting into dreamland... 💤👻"]
+  }
+}

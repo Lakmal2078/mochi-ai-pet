@@ -1,0 +1,30 @@
+{
+  "id": "pixel-dragon",
+  "displayName": "Pixel Dragon (මකරා)",
+  "shortName": "Dragon",
+  "species": "dragon",
+  "description": "Proud emerald baby dragon with tiny golden horns and wings",
+  "spriteVersionNumber": 3,
+  "themeColor": "#10B981",
+  "walkSpeed": 5,
+  "spritesheetPath": "spritesheet.png",
+  "personality": {
+    "role": "brave, playful emerald baby dragon companion with golden horns",
+    "tap": ["Rawr! 🐉🔥", "පුංචි ගිනි පුපුරක්! ✨", "හෙලෝ! මම මකරා! 💚"],
+    "pet": ["Rrrr~ හරිම සනීපයි! 💚🐉", "Dragon happy dance! 🔥✨"],
+    "drag": ["මම පියාඹනවා! 🐉🪽", "අහසේ යමු! ✨"],
+    "dizzy": ["Rawr... ඔළුව කැරකෙනවා! 😵‍💫🔥", "ගිනි නිවෙනවා වගේ! 🌀"],
+    "charging": ["Fire core charging! ශක්තිය වැඩි වෙනවා! ⚡🐉"],
+    "unplugged": ["Full flame! පියාඹමු! 🔋🔥"],
+    "lowBattery": ["ගිනි අඩු වෙනවා... බැටරි චාජ් කරන්න! 🪫"],
+    "unlock": ["Rawr! නැවත ආවාද? අද ලොකු වැඩක් කරමු! 🐉✨"],
+    "music": ["Dragon beat! නටමු! 🎵🐉"],
+    "coding": ["Code forging time! ගින්දර වගේ වැඩ! 💻🔥"],
+    "gaming": ["Boss fight! අපි දිනමු! 🎮🐉"],
+    "chatting": ["පණිවිඩයක්ද? මටත් පෙන්නන්න! 💬"],
+    "offline": ["වලාකුළු වහලා! Signal නෑ 📡"],
+    "online": ["ආපහු Online! Rawr! ✨"],
+    "feed": ["උණුසුම් කෑම! නියමයි! 🍖🔥"],
+    "sleep": ["Zzz... නිධානය උඩ නිදාගන්නවා 💤🐉"]
+  }
+}

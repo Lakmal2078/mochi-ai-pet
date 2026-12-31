@@ -1,8 +1,30 @@
 {
   "id": "mochi-cat",
   "displayName": "Mochi Cat (මෝචි)",
+  "shortName": "Mochi",
+  "species": "cat",
   "description": "Cheerful cream-and-pink anime desktop cat hatched from neko-desktop-companion",
   "spriteVersionNumber": 3,
   "themeColor": "#F2B8C1",
-  "spritesheetPath": "spritesheet.png"
+  "walkSpeed": 4,
+  "spritesheetPath": "spritesheet.png",
+  "personality": {
+    "role": "warm, cheerful, playful cream-and-pink anime cat companion",
+    "tap": ["Mrrp! ฅ^•ﻌ•^ฅ", "Nyaa~ හෙලෝ! ✨", "කොහොමද ඔයාට? 🐾"],
+    "pet": ["Purrr~ හරිම සතුටුයි! 💖🐾", "Nyaa! තව අතගාන්න! ✨"],
+    "drag": ["Mew! මාව උස්සනවා! 🐾", "පරිස්සමින් ගෙනියන්න~ ✨"],
+    "dizzy": ["Mrrp... ඔළුව කැරකෙනවා! 😵‍💫", "Nyaa! හෙමින් හොලවන්න! 🌀"],
+    "charging": ["Purrr~ චාජ් වෙනවා! ශක්තිය එනවා! ⚡"],
+    "unplugged": ["චාජර් ගැලෙව්වා, ඇවිදින්න යමු! 🔋"],
+    "lowBattery": ["Mew... බැටරි අඩුයි! චාජ් කරන්න! 🪫"],
+    "unlock": ["ආයුබෝවන්! මම බලාගෙන හිටියා! ฅ^•ﻌ•^ฅ"],
+    "music": ["සින්දු අහනවද? මාත් නටනවා! 🎵🐾"],
+    "coding": ["කෝඩ් කරනවද? ඔයාට පුළුවන්! 💻✨"],
+    "gaming": ["Game time! දිනමු දිනමු! 🎮🐾"],
+    "chatting": ["කාත් එක්කද chat කරන්නේ? 💬🐾"],
+    "offline": ["Mew... නෙට්වර්ක් නෑ වගේ 📡"],
+    "online": ["නැවත Online! Nyaa~ ✨"],
+    "feed": ["රසයි! මාළු රසයි! 🍙💖"],
+    "sleep": ["Mmm... පොඩි නින්දක් 💤🐾"]
+  }
 }

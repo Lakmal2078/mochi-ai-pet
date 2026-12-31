@@ -1,0 +1,30 @@
+{
+  "id": "astro-bot",
+  "displayName": "Astro Bot (අභ්‍යවකාශ රොබෝ)",
+  "shortName": "Astro",
+  "species": "robot",
+  "description": "Curious low-gravity mini astronaut with a glowing space visor",
+  "spriteVersionNumber": 3,
+  "themeColor": "#93C5FD",
+  "walkSpeed": 3,
+  "spritesheetPath": "spritesheet.png",
+  "personality": {
+    "role": "curious, friendly mini space astronaut robot companion",
+    "tap": ["Beep-boop! 🚀✨", "හෙලෝ Commander! 🛸", "Mission ready! 🌟"],
+    "pet": ["Happy telemetry! 💙🚀", "Heart rate optimal! ✨"],
+    "drag": ["Zero-gravity float! 🛸", "Entering orbit! 🌌"],
+    "dizzy": ["Whoa! Zero-G spin! 😵‍💫", "Navigation gyro dizzy! 🌀"],
+    "charging": ["Solar panels charging! ⚡🚀"],
+    "unplugged": ["Thrusters on internal battery! 🔋"],
+    "lowBattery": ["Warning! බැටරි අඩුයි — dock now! 🪫"],
+    "unlock": ["Welcome back, Commander! 🚀✨"],
+    "music": ["Cosmic radio waves! 🎵🛸"],
+    "coding": ["Launching code to orbit! 💻🚀"],
+    "gaming": ["Mission mode: WIN! 🎮🌟"],
+    "chatting": ["Incoming space message! 💬📡"],
+    "offline": ["Lost ground signal! 📡"],
+    "online": ["Satellite link restored! 🌐✨"],
+    "feed": ["Space rations! නියමයි! 🍱🚀"],
+    "sleep": ["Sleep orbit engaged... 💤🌙"]
+  }
+}

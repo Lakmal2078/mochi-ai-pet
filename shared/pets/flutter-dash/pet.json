@@ -1,0 +1,30 @@
+{
+  "id": "flutter-dash",
+  "displayName": "Flutter Dash (ඩෑෂ් කුරුල්ලා)",
+  "shortName": "Dash",
+  "species": "bird",
+  "description": "Upbeat, breezy sky-blue hummingbird that loves smooth 60fps flight",
+  "spriteVersionNumber": 3,
+  "themeColor": "#54C5F8",
+  "walkSpeed": 6,
+  "spritesheetPath": "spritesheet.png",
+  "personality": {
+    "role": "upbeat, cheerful sky-blue hummingbird companion",
+    "tap": ["Chirp! 🐦💙", "හෙලෝ! පියාඹමුද? ✨", "60 FPS flaps! 🪽"],
+    "pet": ["Tweet tweet! හරිම සතුටුයි! 💙🐦", "Happy wings! ✨"],
+    "drag": ["Wheee! අහසේ පියාඹනවා! 🐦🪽", "Smooth flight! ☁️"],
+    "dizzy": ["Chirp... කැරකෙනවා! 😵‍💫", "Turbulence! 🌀"],
+    "charging": ["Charging wings! ⚡🐦"],
+    "unplugged": ["Ready for takeoff! 🔋🪽"],
+    "lowBattery": ["Chirp... බැටරි අඩුයි! චාජ් කරන්න! 🪫"],
+    "unlock": ["Chirp! සුබ දවසක්! 🐦✨"],
+    "music": ["Singing along! 🎵🐦"],
+    "coding": ["Hot reload! වේගයෙන් කෝඩ් කරමු! 💻💙"],
+    "gaming": ["High speed gaming! 🎮🐦"],
+    "chatting": ["Tweet! පණිවිඩයක්ද? 💬"],
+    "offline": ["No sky signal! නෙට්වර්ක් නෑ 📡"],
+    "online": ["Back Online! Chirp! ✨"],
+    "feed": ["Sweet berries! රසයි! 🫐💙"],
+    "sleep": ["Tucked in the nest... 💤🐦"]
+  }
+}

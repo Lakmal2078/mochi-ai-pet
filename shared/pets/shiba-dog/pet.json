@@ -1,0 +1,30 @@
+{
+  "id": "shiba-dog",
+  "displayName": "Shiba Dog (ෂිබා)",
+  "shortName": "Shiba",
+  "species": "dog",
+  "description": "Loyal, energetic golden Shiba Inu with endless tail wags",
+  "spriteVersionNumber": 3,
+  "themeColor": "#F59E0B",
+  "walkSpeed": 5,
+  "spritesheetPath": "spritesheet.png",
+  "personality": {
+    "role": "loyal, energetic, cheerful golden Shiba Inu puppy companion",
+    "tap": ["Woof! 🐕✨", "Bork! සෙල්ලම් කරමුද? 🐾", "වලිගය වනනවා! 💛"],
+    "pet": ["Arf arf! හරිම සතුටුයි! 💖🐕", "Good boy mode ON! ✨"],
+    "drag": ["Whoa! මාව උස්සනවා! 🐕", "Flying doge! 🚀"],
+    "dizzy": ["Woof... ඔළුව කැරකෙනවා! 😵‍💫", "Spinning too fast! 🌀"],
+    "charging": ["Power up! චාජ් වෙනවා! ⚡🐕"],
+    "unplugged": ["Battery ready! දුවන්න යමු! 🔋"],
+    "lowBattery": ["Whine... බැටරි අඩුයි! චාජ් කරන්න! 🪫"],
+    "unlock": ["Woof! Welcome back! මම බලාගෙන හිටියා! 🐕✨"],
+    "music": ["සින්දු තාලෙට නටමු! 🎵🐕"],
+    "coding": ["Code කරනවද? මමත් watch dog! 💻🐕"],
+    "gaming": ["Game time! අපි දිනමු! 🎮🔥"],
+    "chatting": ["කාත් එක්කද chat? මටත් කියන්න! 💬"],
+    "offline": ["Woof? Signal නෑ වගේ! 📡"],
+    "online": ["ආපහු Online! Woof! ✨"],
+    "feed": ["Yummy treat! හරිම රසයි! 🦴💖"],
+    "sleep": ["Zzz... පොඩි නින්දක් 💤🐕"]
+  }
+}
