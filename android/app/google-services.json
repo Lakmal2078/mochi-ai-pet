@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "631528244696",
+    "project_id": "poised-graph-481016-c2",
+    "storage_bucket": "poised-graph-481016-c2.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:631528244696:android:bff9cca67d63968b469ead",
+        "android_client_info": {
+          "package_name": "com.mochipet"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "631528244696-bhc1at8s40v3f2qsl4anb6jinrba3ap4.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.mochipet",
+            "certificate_hash": "123dba156950ff3c4278aec721564a86332045ac"
+          }
+        },
+        {
+          "client_id": "631528244696-hm9rtpj5lpjk8b2lqk0q5hc1otg81h1n.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCwPduq-XqVVE4YaSrsQfie9oU6-ngUzlo"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "631528244696-hm9rtpj5lpjk8b2lqk0q5hc1otg81h1n.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -2,9 +2,13 @@ package com.mochipet
 
 import com.mochipet.ai.LocalPersonality
 import com.mochipet.data.PetStore
+import com.mochipet.firebase.FirestoreCodec
 import com.mochipet.model.ActivityTrigger
+import com.mochipet.model.ChatMessage
 import com.mochipet.model.PetAction
+import com.mochipet.model.PetMemory
 import com.mochipet.model.PetPackManifest
+import com.mochipet.model.PetState
 import com.mochipet.overlay.ActivityMapper
 import com.mochipet.overlay.AppCategory
 import com.mochipet.overlay.OverlayBoundsMath
@@ -172,5 +176,54 @@ class MochiUnitTest {
             parsed.add(m.id)
         }
         assertEquals(expectedIds, parsed)
+    }
+
+    @Test
+    fun firestoreCodecMatchesSecurityRulesSchemaAndBounds() {
+        val rawState = PetState(
+            activePetId = "Mochi-Cat!!",
+            petName = "  Mochi  ",
+            mood = "unknown-mood",
+            energy = 150,
+            affection = -10,
+            scale = 5.0f,
+            updatedAt = 0L,
+        )
+        val stateMap = FirestoreCodec.toPetStateMap(rawState)
+        assertEquals("mochi-cat", stateMap["activePetId"])
+        assertEquals("Mochi", stateMap["petName"])
+        assertEquals("idle", stateMap["mood"])
+        assertEquals(100, stateMap["energy"])
+        assertEquals(0, stateMap["affection"])
+        assertEquals(3.0, stateMap["scale"] as Double, 0.0001)
+        assertTrue((stateMap["updatedAt"] as Long) > 0L)
+
+        val roundTripState = FirestoreCodec.fromPetStateMap(stateMap)
+        assertEquals("mochi-cat", roundTripState.activePetId)
+        assertEquals("idle", roundTripState.mood)
+        assertEquals(100, roundTripState.energy)
+
+        val msg = ChatMessage(
+            id = "msg-1",
+            role = "user",
+            content = "ආයුබෝවන් Mochi!",
+            moodTag = "happy",
+            deviceId = "android-test",
+            createdAt = 123456789L,
+        )
+        val msgMap = FirestoreCodec.toChatMessageMap(msg)
+        assertEquals(setOf("id", "role", "content", "moodTag", "deviceId", "createdAt"), msgMap.keys)
+        val parsedMsg = FirestoreCodec.fromChatMessageMap("msg-1", msgMap)
+        assertEquals(msg, parsedMsg)
+
+        val mem = PetMemory(id = "mem-1", fact = "Loves matcha", category = "user", updatedAt = 999L)
+        val memMap = FirestoreCodec.toPetMemoryMap(mem)
+        assertEquals(setOf("id", "fact", "category", "updatedAt"), memMap.keys)
+        assertEquals(mem, FirestoreCodec.fromPetMemoryMap("mem-1", memMap))
+
+        assertTrue(FirestoreCodec.validateEmailPassword("", "123456") != null)
+        assertTrue(FirestoreCodec.validateEmailPassword("not-an-email", "123456") != null)
+        assertTrue(FirestoreCodec.validateEmailPassword("user@example.com", "123") != null)
+        assertEquals(null, FirestoreCodec.validateEmailPassword("user@example.com", "secure123"))
     }
 }

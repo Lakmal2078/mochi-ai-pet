@@ -24,6 +24,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.mochipet.ai.HybridAiEngine
 import com.mochipet.data.PetStore
+import com.mochipet.firebase.FirebaseAuthManager
+import com.mochipet.firebase.FirestoreRepository
 import com.mochipet.model.ChatMessage
 import com.mochipet.model.PetAction
 import com.mochipet.overlay.PetOverlayService
@@ -64,6 +66,8 @@ private fun MiniChatOverlayDialog(
     val context = androidx.compose.ui.platform.LocalContext.current
     val store = remember { PetStore(context) }
     val aiEngine = remember { HybridAiEngine() }
+    val authManager = remember { FirebaseAuthManager() }
+    val firestoreRepo = remember { FirestoreRepository() }
     val scope = rememberCoroutineScope()
 
     val petState = remember { store.loadState() }
@@ -204,17 +208,24 @@ private fun MiniChatOverlayDialog(
                             }
 
                             scope.launch {
+                                val uid = authManager.currentUser?.uid
+                                if (uid != null) {
+                                    firestoreRepo.saveMessage(uid, userMsg)
+                                }
                                 val res = aiEngine.sendMessage(text, petState.petName, settings, store.getDeviceId(), activePack)
                                 val updatedList = store.loadMessages() + res.assistantMessage
                                 store.saveMessages(updatedList)
                                 messages = updatedList.takeLast(6)
-                                store.saveState(
-                                    petState.copy(
-                                        mood = res.newMood,
-                                        affection = (petState.affection + 1).coerceAtMost(100),
-                                        updatedAt = System.currentTimeMillis(),
-                                    ),
+                                val updatedState = petState.copy(
+                                    mood = res.newMood,
+                                    affection = (petState.affection + 1).coerceAtMost(100),
+                                    updatedAt = System.currentTimeMillis(),
                                 )
+                                store.saveState(updatedState)
+                                if (uid != null) {
+                                    firestoreRepo.saveMessage(uid, res.assistantMessage)
+                                    firestoreRepo.pushPetState(uid, updatedState)
+                                }
                                 if (PetOverlayService.isServiceRunning) {
                                     val reactAction = SpriteSheetMath.actionForMood(res.newMood)
                                     context.startService(

@@ -29,6 +29,8 @@ import com.mochipet.MainActivity
 import com.mochipet.MiniChatActivity
 import com.mochipet.ai.HybridAiEngine
 import com.mochipet.data.PetStore
+import com.mochipet.firebase.FirebaseAuthManager
+import com.mochipet.firebase.FirestoreRepository
 import com.mochipet.model.ActivityTrigger
 import com.mochipet.model.PetAction
 import com.mochipet.model.PetPackManifest
@@ -64,6 +66,8 @@ class PetOverlayService : Service() {
     private lateinit var windowManager: WindowManager
     private lateinit var petStore: PetStore
     private val aiEngine = HybridAiEngine()
+    private val authManager by lazy { FirebaseAuthManager() }
+    private val firestoreRepo by lazy { FirestoreRepository() }
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var overlayView: FloatingPetView? = null
     private var layoutParams: WindowManager.LayoutParams? = null
@@ -162,6 +166,38 @@ class PetOverlayService : Service() {
         serviceScope.launch {
             while (isActive) {
                 delay(60_000L)
+                val uid = runCatching { authManager.currentUser?.uid }.getOrNull()
+                if (uid != null) {
+                    val localMsgs = petStore.loadMessages()
+                    val lastTs = localMsgs.maxOfOrNull { it.createdAt } ?: 0L
+                    firestoreRepo.saveMessagesBatch(uid, localMsgs.takeLast(30))
+                    val snap = firestoreRepo.pullFullSnapshot(uid, since = lastTs).getOrNull()
+                    if (snap != null) {
+                        val localState = petStore.loadState()
+                        val remoteState = snap.state
+                        if (remoteState != null && remoteState.updatedAt > localState.updatedAt) {
+                            petStore.saveState(remoteState)
+                        } else {
+                            firestoreRepo.pushPetState(uid, localState)
+                        }
+                        if (snap.messages.isNotEmpty()) {
+                            val merged = (localMsgs + snap.messages).distinctBy { it.id }.sortedBy { it.createdAt }
+                            petStore.saveMessages(merged)
+                            val newest = snap.messages.lastOrNull { it.role == "assistant" }
+                            if (newest != null) {
+                                handler.post {
+                                    val action = SpriteSheetMath.actionForMood(newest.moodTag ?: "happy")
+                                    overlayView?.triggerReaction(action, newest.content, durationTicks = 20)
+                                }
+                            }
+                        }
+                        if (snap.memories.isNotEmpty()) {
+                            petStore.saveMemories(snap.memories)
+                        }
+                    }
+                    continue
+                }
+
                 val settings = petStore.loadSettings()
                 if (settings.syncServerUrl.isNotBlank() && settings.syncToken.isNotBlank()) {
                     val localMsgs = petStore.loadMessages()
@@ -204,6 +240,10 @@ class PetOverlayService : Service() {
                 updatedAt = System.currentTimeMillis(),
             )
             petStore.saveState(updated)
+            serviceScope.launch {
+                val uid = runCatching { authManager.currentUser?.uid }.getOrNull()
+                if (uid != null) firestoreRepo.pushPetState(uid, updated)
+            }
         }
         overlayView?.triggerReaction(outcome.action, outcome.bubble, outcome.durationTicks)
     }

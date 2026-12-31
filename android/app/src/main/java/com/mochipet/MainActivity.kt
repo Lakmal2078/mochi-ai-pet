@@ -38,12 +38,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.mochipet.ai.HybridAiEngine
 import com.mochipet.data.PetStore
+import com.mochipet.firebase.AuthUser
+import com.mochipet.firebase.FirebaseAuthManager
+import com.mochipet.firebase.FirestoreRepository
 import com.mochipet.model.*
 import com.mochipet.overlay.ActivityMapper
 import com.mochipet.overlay.AppUsageMonitor
 import com.mochipet.overlay.PetOverlayService
 import com.mochipet.sprite.SpriteSheetMath
 import com.mochipet.sprite.SpriteSheetRenderer
+import com.mochipet.ui.FirebaseAccountCard
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -104,7 +108,14 @@ fun MochiMainScreen(initialTab: Int = 0) {
     val context = LocalContext.current
     val store = remember { PetStore(context) }
     val aiEngine = remember { HybridAiEngine() }
+    val authManager = remember { FirebaseAuthManager() }
+    val firestoreRepo = remember { FirestoreRepository() }
     val scope = rememberCoroutineScope()
+
+    val authUser by authManager.observeAuthState().collectAsState(initial = authManager.currentUser)
+    var authBusy by remember { mutableStateOf(false) }
+    var authError by remember { mutableStateOf<String?>(null) }
+    var showAccountDialog by remember { mutableStateOf(false) }
 
     var selectedTab by remember { mutableIntStateOf(initialTab) }
     var petState by remember { mutableStateOf(store.loadState()) }
@@ -118,6 +129,133 @@ fun MochiMainScreen(initialTab: Int = 0) {
 
     val activePack = remember(petPacks, petState.activePetId) {
         petPacks.firstOrNull { it.id == petState.activePetId } ?: store.getPetPack(petState.activePetId)
+    }
+
+    suspend fun syncWithFirestore(user: AuthUser, announce: Boolean = false) {
+        firestoreRepo.ensureUserProfile(user)
+        val snapResult = firestoreRepo.pullFullSnapshot(user.uid)
+        snapResult.onSuccess { snap ->
+            val remoteState = snap.state
+            if (remoteState != null && remoteState.updatedAt > petState.updatedAt) {
+                petState = remoteState
+                store.saveState(remoteState)
+            } else {
+                firestoreRepo.pushPetState(user.uid, petState)
+            }
+
+            val remoteMsgIds = snap.messages.map { it.id }.toSet()
+            val localOnlyMsgs = messages.filter { it.id !in remoteMsgIds }
+            if (localOnlyMsgs.isNotEmpty()) {
+                firestoreRepo.saveMessagesBatch(user.uid, localOnlyMsgs)
+            }
+            if (snap.messages.isNotEmpty()) {
+                messages = (messages + snap.messages).distinctBy { it.id }.sortedBy { it.createdAt }
+                store.saveMessages(messages)
+            }
+
+            if (snap.memories.isNotEmpty()) {
+                memories = (memories + snap.memories)
+                    .distinctBy { it.id }
+                    .sortedByDescending { it.updatedAt }
+                store.saveMemories(memories)
+            }
+            if (announce) {
+                statusBanner = "Firebase Firestore Sync සාර්ථකයි! ✨"
+            }
+        }.onFailure { err ->
+            if (announce) {
+                statusBanner = "Firestore Sync දෝෂය: ${err.localizedMessage ?: "Offline"}"
+            }
+        }
+    }
+
+    LaunchedEffect(authUser?.uid) {
+        val user = authUser ?: return@LaunchedEffect
+        syncWithFirestore(user, announce = false)
+        firestoreRepo.observePetState(user.uid).collect { remote ->
+            if (remote != null && remote.updatedAt > petState.updatedAt) {
+                petState = remote
+                store.saveState(remote)
+            }
+        }
+    }
+
+    fun handleEmailSignIn(email: String, password: String) {
+        scope.launch {
+            authBusy = true
+            authError = null
+            authManager.signInWithEmail(email, password).fold(
+                onSuccess = { signedIn ->
+                    showAccountDialog = false
+                    statusBanner = "ආයුබෝවන් ${signedIn.label}! Firebase සම්බන්ධ විය ✨"
+                },
+                onFailure = { err ->
+                    authError = err.localizedMessage ?: "Sign-in දෝෂයකි."
+                },
+            )
+            authBusy = false
+        }
+    }
+
+    fun handleEmailSignUp(email: String, password: String, displayName: String) {
+        scope.launch {
+            authBusy = true
+            authError = null
+            authManager.signUpWithEmail(email, password, displayName).fold(
+                onSuccess = { created ->
+                    showAccountDialog = false
+                    statusBanner = "ගිණුම සාර්ථකව සාදන ලදී! (${created.label}) ✨"
+                },
+                onFailure = { err ->
+                    authError = err.localizedMessage ?: "ගිණුම සෑදීමේ දෝෂයකි."
+                },
+            )
+            authBusy = false
+        }
+    }
+
+    fun handleGoogleSignIn() {
+        scope.launch {
+            authBusy = true
+            authError = null
+            authManager.signInWithGoogle(context).fold(
+                onSuccess = { signedIn ->
+                    showAccountDialog = false
+                    statusBanner = "Google Sign-In සාර්ථකයි! (${signedIn.label}) ✨"
+                },
+                onFailure = { err ->
+                    authError = err.localizedMessage ?: "Google Sign-In දෝෂයකි."
+                },
+            )
+            authBusy = false
+        }
+    }
+
+    fun handlePasswordReset(email: String) {
+        scope.launch {
+            authBusy = true
+            authError = null
+            authManager.sendPasswordReset(email).fold(
+                onSuccess = {
+                    statusBanner = "Password reset email යවන ලදී! ✅"
+                },
+                onFailure = { err ->
+                    authError = err.localizedMessage ?: "Reset email යැවීමේ දෝෂයකි."
+                },
+            )
+            authBusy = false
+        }
+    }
+
+    fun handleSignOut() {
+        scope.launch {
+            authBusy = true
+            authError = null
+            authManager.signOut(context)
+            showAccountDialog = false
+            statusBanner = "Firebase ගිණුමෙන් Sign out විය."
+            authBusy = false
+        }
     }
 
     fun startOrStopOverlay(enable: Boolean) {
@@ -148,6 +286,12 @@ fun MochiMainScreen(initialTab: Int = 0) {
 
     fun triggerSyncNow() {
         scope.launch {
+            val signedIn = authUser
+            if (signedIn != null) {
+                statusBanner = "Firebase Firestore Sync වෙමින් පවතී..."
+                syncWithFirestore(signedIn, announce = true)
+                return@launch
+            }
             statusBanner = "Cloud Sync වෙමින් පවතී..."
             val snap = aiEngine.pullSync(settings)
             if (snap != null) {
@@ -165,9 +309,34 @@ fun MochiMainScreen(initialTab: Int = 0) {
                 }
                 statusBanner = "Cloud Sync සාර්ථකයි! ✨"
             } else {
-                statusBanner = "Sync Server වින්‍යාස කර නැත හෝ offline (Local mode ක්‍රියාත්මකයි)."
+                statusBanner = "Cloud Sync සඳහා Firebase ගිණුමට Sign In වන්න (Account අයිකනය ඔබන්න)."
             }
         }
+    }
+
+    if (showAccountDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!authBusy) showAccountDialog = false },
+            confirmButton = {
+                TextButton(
+                    onClick = { showAccountDialog = false },
+                    enabled = !authBusy,
+                ) { Text("Close") }
+            },
+            text = {
+                FirebaseAccountCard(
+                    user = authUser,
+                    busy = authBusy,
+                    errorMessage = authError,
+                    onEmailSignIn = ::handleEmailSignIn,
+                    onEmailSignUp = ::handleEmailSignUp,
+                    onGoogleSignIn = ::handleGoogleSignIn,
+                    onPasswordReset = ::handlePasswordReset,
+                    onSyncNow = { triggerSyncNow() },
+                    onSignOut = ::handleSignOut,
+                )
+            },
+        )
     }
 
     Scaffold(
@@ -175,6 +344,13 @@ fun MochiMainScreen(initialTab: Int = 0) {
             TopAppBar(
                 title = { Text("${petState.petName} AI Pet 🐾", fontWeight = FontWeight.Bold) },
                 actions = {
+                    IconButton(onClick = { showAccountDialog = true }) {
+                        Icon(
+                            imageVector = if (authUser != null) Icons.Default.CloudDone else Icons.Default.AccountCircle,
+                            contentDescription = "Firebase Account",
+                            tint = if (authUser != null) MochiColors.Success else MochiColors.Primary,
+                        )
+                    }
                     IconButton(onClick = { triggerSyncNow() }) {
                         Icon(Icons.Default.Sync, contentDescription = "Sync")
                     }
@@ -262,7 +438,10 @@ fun MochiMainScreen(initialTab: Int = 0) {
                                 },
                             )
                         }
-                        scope.launch { aiEngine.pushState(updated, settings) }
+                        scope.launch {
+                            authUser?.uid?.let { uid -> firestoreRepo.pushPetState(uid, updated) }
+                            aiEngine.pushState(updated, settings)
+                        }
                         outcome.action
                     },
                 )
@@ -289,15 +468,21 @@ fun MochiMainScreen(initialTab: Int = 0) {
                             )
                         }
                         scope.launch {
+                            authUser?.uid?.let { uid -> firestoreRepo.saveMessage(uid, userMsg) }
                             val reply = aiEngine.sendMessage(text, petState.petName, settings, store.getDeviceId(), activePack)
                             messages = messages + reply.assistantMessage
                             store.saveMessages(messages)
-                            petState = petState.copy(
+                            val updatedPetState = petState.copy(
                                 mood = reply.newMood,
                                 affection = (petState.affection + 1).coerceAtMost(100),
                                 updatedAt = System.currentTimeMillis(),
                             )
-                            store.saveState(petState)
+                            petState = updatedPetState
+                            store.saveState(updatedPetState)
+                            authUser?.uid?.let { uid ->
+                                firestoreRepo.saveMessage(uid, reply.assistantMessage)
+                                firestoreRepo.pushPetState(uid, updatedPetState)
+                            }
                             if (overlayActive) {
                                 val reactAction = SpriteSheetMath.actionForMood(reply.newMood)
                                 context.startService(
@@ -337,7 +522,10 @@ fun MochiMainScreen(initialTab: Int = 0) {
                                 },
                             )
                         }
-                        scope.launch { aiEngine.pushState(petState, settings) }
+                        scope.launch {
+                            authUser?.uid?.let { uid -> firestoreRepo.pushPetState(uid, petState) }
+                            aiEngine.pushState(petState, settings)
+                        }
                         statusBanner = "${pack.displayName} තෝරා ගත්තා! ✨"
                     },
                     onImportZip = { uri ->
@@ -356,6 +544,39 @@ fun MochiMainScreen(initialTab: Int = 0) {
                 3 -> SettingsTab(
                     settings = settings,
                     memories = memories,
+                    authUser = authUser,
+                    authBusy = authBusy,
+                    authError = authError,
+                    onEmailSignIn = ::handleEmailSignIn,
+                    onEmailSignUp = ::handleEmailSignUp,
+                    onGoogleSignIn = ::handleGoogleSignIn,
+                    onPasswordReset = ::handlePasswordReset,
+                    onSyncNow = { triggerSyncNow() },
+                    onSignOut = ::handleSignOut,
+                    onAddMemory = { fact ->
+                        val clean = fact.trim().take(300)
+                        if (clean.isNotEmpty()) {
+                            val mem = PetMemory(
+                                id = UUID.randomUUID().toString(),
+                                fact = clean,
+                                category = "user",
+                                updatedAt = System.currentTimeMillis(),
+                            )
+                            memories = listOf(mem) + memories
+                            store.saveMemories(memories)
+                            scope.launch {
+                                authUser?.uid?.let { uid -> firestoreRepo.saveMemory(uid, mem) }
+                            }
+                            statusBanner = "Memory සුරකින ලදී! ✨"
+                        }
+                    },
+                    onDeleteMemory = { memId ->
+                        memories = memories.filterNot { it.id == memId }
+                        store.saveMemories(memories)
+                        scope.launch {
+                            authUser?.uid?.let { uid -> firestoreRepo.deleteMemory(uid, memId) }
+                        }
+                    },
                     onSave = { updated ->
                         settings = updated
                         store.saveSettings(updated)
@@ -769,6 +990,17 @@ fun PetPacksTab(
 fun SettingsTab(
     settings: AppSettings,
     memories: List<PetMemory>,
+    authUser: AuthUser?,
+    authBusy: Boolean,
+    authError: String?,
+    onEmailSignIn: (String, String) -> Unit,
+    onEmailSignUp: (String, String, String) -> Unit,
+    onGoogleSignIn: () -> Unit,
+    onPasswordReset: (String) -> Unit,
+    onSyncNow: () -> Unit,
+    onSignOut: () -> Unit,
+    onAddMemory: (String) -> Unit,
+    onDeleteMemory: (String) -> Unit,
     onSave: (AppSettings) -> Unit,
 ) {
     val context = LocalContext.current
@@ -781,6 +1013,7 @@ fun SettingsTab(
     var appAware by remember(settings) { mutableStateOf(settings.appAwareReactions) }
     var scale by remember(settings) { mutableFloatStateOf(settings.overlayScale) }
     var usageGranted by remember { mutableStateOf(AppUsageMonitor.hasUsageAccess(context)) }
+    var newMemoryText by remember { mutableStateOf("") }
 
     Column(
         modifier = Modifier
@@ -789,6 +1022,19 @@ fun SettingsTab(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        FirebaseAccountCard(
+            user = authUser,
+            busy = authBusy,
+            errorMessage = authError,
+            onEmailSignIn = onEmailSignIn,
+            onEmailSignUp = onEmailSignUp,
+            onGoogleSignIn = onGoogleSignIn,
+            onPasswordReset = onPasswordReset,
+            onSyncNow = onSyncNow,
+            onSignOut = onSignOut,
+        )
+
+        HorizontalDivider()
         Text("Activity & Device Reactions", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 
         Row(
@@ -916,11 +1162,49 @@ fun SettingsTab(
             Text("Save Settings")
         }
 
-        if (memories.isNotEmpty()) {
-            HorizontalDivider()
-            Text("Memories (${memories.size})", fontWeight = FontWeight.Bold)
-            memories.forEach { mem ->
-                Text("• ${mem.fact}", style = MaterialTheme.typography.bodySmall)
+        HorizontalDivider()
+        Text("Memories (${memories.size})", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            OutlinedTextField(
+                value = newMemoryText,
+                onValueChange = { newMemoryText = it },
+                label = { Text("Add a memory for Mochi") },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+            )
+            FilledTonalButton(
+                onClick = {
+                    if (newMemoryText.isNotBlank()) {
+                        onAddMemory(newMemoryText)
+                        newMemoryText = ""
+                    }
+                },
+            ) {
+                Text("Add")
+            }
+        }
+        memories.forEach { mem ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    "• ${mem.fact}",
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.weight(1f),
+                )
+                IconButton(onClick = { onDeleteMemory(mem.id) }) {
+                    Icon(
+                        Icons.Default.Delete,
+                        contentDescription = "Delete memory",
+                        tint = MochiColors.TextMuted,
+                    )
+                }
             }
         }
     }
