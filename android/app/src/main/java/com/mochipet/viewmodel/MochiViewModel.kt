@@ -585,7 +585,8 @@ class MochiViewModel(application: Application) : AndroidViewModel(application) {
                     onSuccess()
                 },
                 onFailure = { err ->
-                    _uiState.update { it.copy(authBusy = false, authError = err.localizedMessage ?: "Google Sign-In failed.") }
+                    val msg = err.localizedMessage ?: "Google Sign-In failed."
+                    _uiState.update { it.copy(authBusy = false, authError = msg, statusBanner = "Google Sign-In error: $msg") }
                 },
             )
         }

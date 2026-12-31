@@ -1,18 +1,24 @@
 package com.mochipet.firebase
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
+import android.util.Log
 import androidx.credentials.ClearCredentialStateRequest
 import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
+import androidx.credentials.GetCredentialResponse
 import androidx.credentials.exceptions.GetCredentialCancellationException
-import androidx.credentials.exceptions.NoCredentialException
+import androidx.credentials.exceptions.GetCredentialException
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.auth.OAuthProvider
 import com.google.firebase.auth.UserProfileChangeRequest
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.channels.awaitClose
@@ -34,11 +40,20 @@ data class AuthUser(
 }
 
 /**
- * Manages Firebase Authentication with Email/Password and Google Sign-In (Credential Manager).
+ * Manages Firebase Authentication with Email/Password and Google Sign-In.
+ *
+ * Google Sign-In uses a 3-tier resilient flow:
+ * 1. Credential Manager with [GetSignInWithGoogleOption] (official explicit button flow)
+ * 2. Credential Manager with [GetGoogleIdOption] (fallback)
+ * 3. Firebase Auth [OAuthProvider] ("google.com") Chrome Custom Tab flow (universal fallback)
  */
 class FirebaseAuthManager(
     private val auth: FirebaseAuth = Firebase.auth,
 ) {
+    companion object {
+        private const val TAG = "MochiAuth"
+    }
+
     val currentUser: AuthUser?
         get() = auth.currentUser?.toAuthUser()
 
@@ -77,43 +92,87 @@ class FirebaseAuthManager(
 
     suspend fun sendPasswordReset(email: String): Result<Unit> = runCatching {
         val trimmed = email.trim()
-        require(trimmed.isNotEmpty()) { "කරුණාකර Email ලිපිනය ඇතුළත් කරන්න." }
+        require(trimmed.isNotEmpty()) { "Please enter your email address." }
         auth.sendPasswordResetEmail(trimmed).await()
         Unit
     }
 
     /**
-     * Launches Google Sign-In via Android Credential Manager and exchanges the Google ID token
-     * with Firebase Authentication.
-     *
-     * Requires an Activity [Context] so Credential Manager can display the account picker sheet.
+     * Launches Google Sign-In using Credential Manager ([GetSignInWithGoogleOption] ->
+     * [GetGoogleIdOption]) and falls back to Firebase Auth OAuth web flow if Credential Manager
+     * is unavailable or misconfigured on the device.
      */
-    suspend fun signInWithGoogle(activityContext: Context): Result<AuthUser> = runCatching {
-        val webClientId = resolveDefaultWebClientId(activityContext)
-            ?: error("Google Sign-In Web Client ID (default_web_client_id) සොයාගත නොහැක.")
+    suspend fun signInWithGoogle(context: Context): Result<AuthUser> = runCatching {
+        val activity = context.findActivity()
+            ?: error("Unable to locate an active Activity for Google Sign-In.")
+        val webClientId = resolveDefaultWebClientId(activity)
 
-        val credentialManager = CredentialManager.create(activityContext)
-        val googleIdOption = GetGoogleIdOption.Builder()
-            .setFilterByAuthorizedAccounts(false)
-            .setServerClientId(webClientId)
-            .setAutoSelectEnabled(false)
-            .build()
+        if (webClientId != null) {
+            val credentialManager = CredentialManager.create(activity)
 
-        val request = GetCredentialRequest.Builder()
-            .addCredentialOption(googleIdOption)
-            .build()
-
-        val response = try {
-            credentialManager.getCredential(
-                context = activityContext,
-                request = request,
+            // Tier 1: Explicit "Sign in with Google" button flow (immune to One Tap cooldowns)
+            val buttonResponse = tryCredentialRequest(
+                credentialManager = credentialManager,
+                activity = activity,
+                request = GetCredentialRequest.Builder()
+                    .addCredentialOption(GetSignInWithGoogleOption.Builder(webClientId).build())
+                    .build(),
+                tierLabel = "GetSignInWithGoogleOption",
             )
-        } catch (_: GetCredentialCancellationException) {
-            error("Google Sign-In අවලංගු කරන ලදී.")
-        } catch (_: NoCredentialException) {
-            error("මෙම උපාංගයේ Google ගිණුමක් සොයාගත නොහැක. කරුණාකර Google ගිණුමක් එක් කරන්න.")
+            if (buttonResponse != null) {
+                return@runCatching signInWithGoogleCredentialResponse(buttonResponse)
+            }
+
+            // Tier 2: General Google ID option fallback
+            val googleIdResponse = tryCredentialRequest(
+                credentialManager = credentialManager,
+                activity = activity,
+                request = GetCredentialRequest.Builder()
+                    .addCredentialOption(
+                        GetGoogleIdOption.Builder()
+                            .setFilterByAuthorizedAccounts(false)
+                            .setServerClientId(webClientId)
+                            .setAutoSelectEnabled(false)
+                            .build(),
+                    )
+                    .build(),
+                tierLabel = "GetGoogleIdOption",
+            )
+            if (googleIdResponse != null) {
+                return@runCatching signInWithGoogleCredentialResponse(googleIdResponse)
+            }
         }
 
+        // Tier 3: Universal Firebase Auth OAuth web flow (Chrome Custom Tab)
+        Log.i(TAG, "Falling back to Firebase OAuthProvider google.com flow")
+        val provider = OAuthProvider.newBuilder("google.com")
+            .addCustomParameter("prompt", "select_account")
+            .build()
+        val authResult = auth.startActivityForSignInWithProvider(activity, provider).await()
+        val fbUser = authResult.user ?: error("Google Sign-In succeeded without user record.")
+        fbUser.toAuthUser()
+    }
+
+    private suspend fun tryCredentialRequest(
+        credentialManager: CredentialManager,
+        activity: Activity,
+        request: GetCredentialRequest,
+        tierLabel: String,
+    ): GetCredentialResponse? {
+        return try {
+            credentialManager.getCredential(context = activity, request = request)
+        } catch (cancel: GetCredentialCancellationException) {
+            throw IllegalStateException("Google Sign-In was cancelled.", cancel)
+        } catch (e: GetCredentialException) {
+            Log.w(TAG, "$tierLabel failed (${e.type}): ${e.errorMessage}", e)
+            null
+        } catch (e: Exception) {
+            Log.w(TAG, "$tierLabel unexpected error: ${e.message}", e)
+            null
+        }
+    }
+
+    private suspend fun signInWithGoogleCredentialResponse(response: GetCredentialResponse): AuthUser {
         val credential = response.credential
         if (credential is CustomCredential &&
             credential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL
@@ -122,10 +181,9 @@ class FirebaseAuthManager(
             val firebaseCredential = GoogleAuthProvider.getCredential(googleIdTokenCredential.idToken, null)
             val authResult = auth.signInWithCredential(firebaseCredential).await()
             val fbUser = authResult.user ?: error("Google Sign-In succeeded without user record.")
-            fbUser.toAuthUser()
-        } else {
-            error("Unexpected credential type received from Credential Manager.")
+            return fbUser.toAuthUser()
         }
+        error("Unexpected credential type received from Credential Manager.")
     }
 
     suspend fun signOut(context: Context? = null) {
@@ -136,6 +194,15 @@ class FirebaseAuthManager(
                     .clearCredentialState(ClearCredentialStateRequest())
             }
         }
+    }
+
+    private fun Context.findActivity(): Activity? {
+        var current: Context? = this
+        while (current is ContextWrapper) {
+            if (current is Activity) return current
+            current = current.baseContext
+        }
+        return current as? Activity
     }
 
     private fun resolveDefaultWebClientId(context: Context): String? {
