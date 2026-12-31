@@ -4,9 +4,9 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.Logout
 import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -19,8 +19,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import com.mochipet.MochiColors
 import com.mochipet.firebase.AuthUser
+import com.mochipet.ui.theme.MochiColors
 
 @Composable
 fun FirebaseAccountCard(
@@ -69,9 +69,9 @@ fun FirebaseAccountCard(
                     )
                     Text(
                         text = if (user != null) {
-                            "${user.label} • Firestore Sync සක්‍රීයයි"
+                            "${user.label} • Firestore Sync Active"
                         } else {
-                            "Email/Password හෝ Google සමඟ Sign in වී Firestore sync කරන්න"
+                            "Sign in with Email or Google to sync your companion & memories"
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MochiColors.TextMuted,
@@ -120,13 +120,12 @@ fun FirebaseAccountCard(
                         enabled = !busy,
                         modifier = Modifier.weight(1f),
                     ) {
-                        Icon(Icons.Default.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(6.dp))
                         Text("Sign Out")
                     }
                 }
             } else {
-                // Mode switch: Sign In / Sign Up
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),

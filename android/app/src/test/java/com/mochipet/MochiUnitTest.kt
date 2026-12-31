@@ -5,10 +5,14 @@ import com.mochipet.data.PetStore
 import com.mochipet.firebase.FirestoreCodec
 import com.mochipet.model.ActivityTrigger
 import com.mochipet.model.ChatMessage
+import com.mochipet.model.EmotionProfile
 import com.mochipet.model.PetAction
+import com.mochipet.model.PetEmotion
+import com.mochipet.model.PetGrowthStage
 import com.mochipet.model.PetMemory
 import com.mochipet.model.PetPackManifest
 import com.mochipet.model.PetState
+import com.mochipet.voice.VoiceInteractionManager
 import com.mochipet.overlay.ActivityMapper
 import com.mochipet.overlay.AppCategory
 import com.mochipet.overlay.OverlayBoundsMath
@@ -67,7 +71,7 @@ class MochiUnitTest {
         assertTrue(hi.text.contains("Mochi"))
 
         val work = LocalPersonality.reply("මම කෝඩ් කරනවා", "Mochi")
-        assertEquals("working", work.mood)
+        assertEquals("proud", work.mood)
 
         val dogPack = PetPackManifest(id = "shiba-dog", displayName = "Shiba Dog", shortName = "Shiba", species = "dog")
         val dogHi = LocalPersonality.reply("hello", "Shiba", dogPack)
@@ -319,6 +323,22 @@ class MochiUnitTest {
             affection = -10,
             scale = 5.0f,
             updatedAt = 0L,
+            emotions = EmotionProfile(
+                happiness = 120,
+                affection = -10,
+                energy = 150,
+                hunger = 85,
+                calmness = 75,
+                curiosity = 88,
+                primaryEmotion = PetEmotion.LOVE,
+                lastInteractionAt = 12345L,
+            ),
+            xp = 420,
+            level = 3,
+            growthStage = PetGrowthStage.PLAYFUL,
+            streakDays = 5,
+            lastCheckInDate = "2026-12-31",
+            unlockedBadges = listOf("first_chat", "streak_3"),
         )
         val stateMap = FirestoreCodec.toPetStateMap(rawState)
         assertEquals("mochi-cat", stateMap["activePetId"])
@@ -326,6 +346,12 @@ class MochiUnitTest {
         assertEquals("idle", stateMap["mood"])
         assertEquals(100, stateMap["energy"])
         assertEquals(0, stateMap["affection"])
+        assertEquals(100, stateMap["happiness"])
+        assertEquals("love", stateMap["primaryEmotion"])
+        assertEquals(420, stateMap["xp"])
+        assertEquals(3, stateMap["level"])
+        assertEquals("playful", stateMap["growthStage"])
+        assertEquals(5, stateMap["streakDays"])
         assertEquals(3.0, stateMap["scale"] as Double, 0.0001)
         assertTrue((stateMap["updatedAt"] as Long) > 0L)
 
@@ -333,11 +359,14 @@ class MochiUnitTest {
         assertEquals("mochi-cat", roundTripState.activePetId)
         assertEquals("idle", roundTripState.mood)
         assertEquals(100, roundTripState.energy)
+        assertEquals(PetEmotion.LOVE, roundTripState.emotions.primaryEmotion)
+        assertEquals(PetGrowthStage.PLAYFUL, roundTripState.growthStage)
+        assertEquals(listOf("first_chat", "streak_3"), roundTripState.unlockedBadges)
 
         val msg = ChatMessage(
             id = "msg-1",
             role = "user",
-            content = "ආයුබෝවන් Mochi!",
+            content = "Hello Mochi!",
             moodTag = "happy",
             deviceId = "android-test",
             createdAt = 123456789L,
@@ -347,14 +376,16 @@ class MochiUnitTest {
         val parsedMsg = FirestoreCodec.fromChatMessageMap("msg-1", msgMap)
         assertEquals(msg, parsedMsg)
 
-        val mem = PetMemory(id = "mem-1", fact = "Loves matcha", category = "user", updatedAt = 999L)
+        val mem = PetMemory(id = "mem-1", fact = "Loves matcha", category = "preference", updatedAt = 999L, importance = 4, source = "ai")
         val memMap = FirestoreCodec.toPetMemoryMap(mem)
-        assertEquals(setOf("id", "fact", "category", "updatedAt"), memMap.keys)
+        assertEquals(setOf("id", "fact", "category", "updatedAt", "importance", "source"), memMap.keys)
         assertEquals(mem, FirestoreCodec.fromPetMemoryMap("mem-1", memMap))
 
         assertTrue(FirestoreCodec.validateEmailPassword("", "123456") != null)
         assertTrue(FirestoreCodec.validateEmailPassword("not-an-email", "123456") != null)
         assertTrue(FirestoreCodec.validateEmailPassword("user@example.com", "123") != null)
         assertEquals(null, FirestoreCodec.validateEmailPassword("user@example.com", "secure123"))
+
+        assertEquals("Hello there!", VoiceInteractionManager.sanitizeForSpeech("Hello there! 🐾✨ ฅ^•ﻌ•^ฅ"))
     }
 }

@@ -5,6 +5,9 @@ import android.net.Uri
 import com.mochipet.model.AiMode
 import com.mochipet.model.AppSettings
 import com.mochipet.model.ChatMessage
+import com.mochipet.model.EmotionProfile
+import com.mochipet.model.PetEmotion
+import com.mochipet.model.PetGrowthStage
 import com.mochipet.model.PetMemory
 import com.mochipet.model.PetPackManifest
 import com.mochipet.model.PetPersonalityProfile
@@ -52,6 +55,9 @@ class PetStore(private val context: Context) {
             showBubbles = prefs.getBoolean("show_bubbles", true),
             deviceEventReactions = prefs.getBoolean("device_event_reactions", true),
             appAwareReactions = prefs.getBoolean("app_aware_reactions", false),
+            voiceRepliesEnabled = prefs.getBoolean("voice_replies_enabled", false),
+            voiceAutoSpeakOverlay = prefs.getBoolean("voice_auto_speak_overlay", false),
+            voiceLocale = prefs.getString("voice_locale", "en-US") ?: "en-US",
         )
     }
 
@@ -70,27 +76,81 @@ class PetStore(private val context: Context) {
             .putBoolean("show_bubbles", settings.showBubbles)
             .putBoolean("device_event_reactions", settings.deviceEventReactions)
             .putBoolean("app_aware_reactions", settings.appAwareReactions)
+            .putBoolean("voice_replies_enabled", settings.voiceRepliesEnabled)
+            .putBoolean("voice_auto_speak_overlay", settings.voiceAutoSpeakOverlay)
+            .putString("voice_locale", settings.voiceLocale.ifBlank { "en-US" })
             .apply()
     }
 
-    fun loadState(): PetState = PetState(
-        activePetId = prefs.getString("active_pet_id", "mochi-cat") ?: "mochi-cat",
-        petName = prefs.getString("pet_name", "Mochi") ?: "Mochi",
-        mood = prefs.getString("mood", "idle") ?: "idle",
-        energy = prefs.getInt("energy", 100),
-        affection = prefs.getInt("affection", 50),
-        scale = prefs.getFloat("overlay_scale", 1.0f),
-        updatedAt = prefs.getLong("state_updated_at", System.currentTimeMillis()),
-    )
+    fun loadState(): PetState {
+        val energy = prefs.getInt("energy", 92).coerceIn(0, 100)
+        val affection = prefs.getInt("affection", 55).coerceIn(0, 100)
+        val mood = prefs.getString("mood", "happy") ?: "happy"
+        val updatedAt = prefs.getLong("state_updated_at", System.currentTimeMillis())
+        val level = prefs.getInt("pet_level", 1).coerceIn(1, 50)
+        val stage = PetGrowthStage.fromKey(prefs.getString("pet_growth_stage", null), level)
+        val primaryEmotion = PetEmotion.fromKey(prefs.getString("emotion_primary", mood))
+        val emotions = EmotionProfile(
+            happiness = prefs.getInt("emotion_happiness", 78).coerceIn(0, 100),
+            affection = affection,
+            energy = energy,
+            hunger = prefs.getInt("emotion_hunger", 82).coerceIn(0, 100),
+            calmness = prefs.getInt("emotion_calmness", 85).coerceIn(0, 100),
+            curiosity = prefs.getInt("emotion_curiosity", 72).coerceIn(0, 100),
+            primaryEmotion = primaryEmotion,
+            lastInteractionAt = prefs.getLong("emotion_last_interaction_at", updatedAt),
+        )
+        val badgesJson = prefs.getString("unlocked_badges_json", "[]") ?: "[]"
+        val badges = buildList {
+            val arr = runCatching { JSONArray(badgesJson) }.getOrDefault(JSONArray())
+            for (i in 0 until arr.length()) {
+                val b = arr.optString(i).trim()
+                if (b.isNotEmpty()) add(b)
+            }
+        }
+        return PetState(
+            activePetId = prefs.getString("active_pet_id", "mochi-cat") ?: "mochi-cat",
+            petName = prefs.getString("pet_name", "Mochi") ?: "Mochi",
+            mood = mood,
+            energy = energy,
+            affection = affection,
+            scale = prefs.getFloat("overlay_scale", 1.0f),
+            updatedAt = updatedAt,
+            emotions = emotions,
+            xp = prefs.getInt("pet_xp", 0).coerceAtLeast(0),
+            level = level,
+            growthStage = stage,
+            streakDays = prefs.getInt("pet_streak_days", 1).coerceAtLeast(1),
+            lastCheckInDate = prefs.getString("pet_last_checkin_date", "") ?: "",
+            unlockedBadges = badges,
+        )
+    }
 
     fun saveState(state: PetState) {
+        val badgesArr = JSONArray().apply {
+            state.unlockedBadges.distinct().take(32).forEach { put(it) }
+        }
+        val syncedEnergy = state.emotions.energy.coerceIn(0, 100)
+        val syncedAffection = state.emotions.affection.coerceIn(0, 100)
         prefs.edit()
             .putString("active_pet_id", state.activePetId)
             .putString("pet_name", state.petName)
             .putString("mood", state.mood)
-            .putInt("energy", state.energy.coerceIn(0, 100))
-            .putInt("affection", state.affection.coerceIn(0, 100))
+            .putInt("energy", syncedEnergy)
+            .putInt("affection", syncedAffection)
             .putLong("state_updated_at", state.updatedAt)
+            .putInt("emotion_happiness", state.emotions.happiness.coerceIn(0, 100))
+            .putInt("emotion_hunger", state.emotions.hunger.coerceIn(0, 100))
+            .putInt("emotion_calmness", state.emotions.calmness.coerceIn(0, 100))
+            .putInt("emotion_curiosity", state.emotions.curiosity.coerceIn(0, 100))
+            .putString("emotion_primary", state.emotions.primaryEmotion.wireKey)
+            .putLong("emotion_last_interaction_at", state.emotions.lastInteractionAt)
+            .putInt("pet_xp", state.xp.coerceAtLeast(0))
+            .putInt("pet_level", state.level.coerceIn(1, 50))
+            .putString("pet_growth_stage", state.growthStage.wireKey)
+            .putInt("pet_streak_days", state.streakDays.coerceAtLeast(1))
+            .putString("pet_last_checkin_date", state.lastCheckInDate)
+            .putString("unlocked_badges_json", badgesArr.toString())
             .apply()
     }
 
@@ -144,6 +204,8 @@ class PetStore(private val context: Context) {
                     fact = o.getString("fact"),
                     category = o.optString("category", "general"),
                     updatedAt = o.optLong("updatedAt", 0L),
+                    importance = o.optInt("importance", 3).coerceIn(1, 5),
+                    source = o.optString("source", "user").ifBlank { "user" },
                 ),
             )
         }
@@ -159,6 +221,8 @@ class PetStore(private val context: Context) {
                     put("fact", m.fact)
                     put("category", m.category)
                     put("updatedAt", m.updatedAt)
+                    put("importance", m.importance.coerceIn(1, 5))
+                    put("source", m.source)
                 },
             )
         }

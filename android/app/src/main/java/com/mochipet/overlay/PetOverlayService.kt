@@ -32,10 +32,14 @@ import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import com.mochipet.MainActivity
 import com.mochipet.MiniChatActivity
+import com.mochipet.MochiApplication
 import com.mochipet.ai.HybridAiEngine
 import com.mochipet.data.PetStore
+import com.mochipet.emotion.EmotionEngine
 import com.mochipet.firebase.FirebaseAuthManager
 import com.mochipet.firebase.FirestoreRepository
+import com.mochipet.gamification.GamificationAction
+import com.mochipet.gamification.GamificationEngine
 import com.mochipet.model.ActivityTrigger
 import com.mochipet.model.PetAction
 import com.mochipet.model.PetPackManifest
@@ -186,7 +190,9 @@ class PetOverlayService : Service() {
     private var deviceEventObserver: DeviceEventObserver? = null
     private val cooldownGate = ReactionCooldownGate()
     private var reactionSeed = 0
+    private var autonomousSeed = 0
     private var lastObservedCategory: AppCategory = AppCategory.OTHER
+    private var lastInteractionMs: Long = System.currentTimeMillis()
 
     private val tickRunnable = object : Runnable {
         override fun run() {
@@ -246,6 +252,34 @@ class PetOverlayService : Service() {
                     val isMusic = deviceEventObserver?.checkMusicPlaying() == true
                     if (isMusic && cooldownGate.shouldFire(ActivityTrigger.MUSIC_PLAYING, 180_000L, now)) {
                         handler.post { dispatchTrigger(ActivityTrigger.MUSIC_PLAYING) }
+                    }
+                }
+
+                // Autonomous companion behavior check (every ~72s)
+                if (settings.autoWalk && pollStep % 12 == 0) {
+                    val state = petStore.loadState()
+                    val decayedEmotions = EmotionEngine.applyTimeDecay(state.emotions, now)
+                    val decayedState = state.copy(
+                        mood = decayedEmotions.primaryEmotion.wireKey,
+                        energy = decayedEmotions.energy,
+                        affection = decayedEmotions.affection,
+                        emotions = decayedEmotions,
+                    )
+                    if (decayedState != state) {
+                        petStore.saveState(decayedState)
+                    }
+                    val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+                    val idleMs = (now - lastInteractionMs).coerceAtLeast(0L)
+                    val decision = PetBehaviorEngine.decideNextBehavior(
+                        state = decayedState,
+                        hourOfDay = hour,
+                        idleMs = idleMs,
+                        seed = autonomousSeed++,
+                    )
+                    if (decision.bubble != null) {
+                        handler.post {
+                            overlayView?.triggerReaction(decision.action, decision.bubble, decision.durationTicks)
+                        }
                     }
                 }
 
@@ -335,25 +369,47 @@ class PetOverlayService : Service() {
     }
 
     private fun dispatchTrigger(trigger: ActivityTrigger) {
+        val now = System.currentTimeMillis()
+        lastInteractionMs = now
         val state = petStore.loadState()
         val pack = petStore.getPetPack(state.activePetId)
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         val outcome = ActivityMapper.reactionFor(trigger, pack, seed = reactionSeed++, hourOfDay = hour)
 
-        if (outcome.energyDelta != 0 || outcome.affectionDelta != 0 || outcome.mood != state.mood) {
-            val updated = state.copy(
-                mood = outcome.mood,
-                energy = (state.energy + outcome.energyDelta).coerceIn(5, 100),
-                affection = (state.affection + outcome.affectionDelta).coerceIn(0, 100),
-                updatedAt = System.currentTimeMillis(),
-            )
-            petStore.saveState(updated)
-            serviceScope.launch {
-                val uid = runCatching { authManager.currentUser?.uid }.getOrNull()
-                if (uid != null) firestoreRepo.pushPetState(uid, updated)
-            }
+        val nextEmotions = EmotionEngine.applyInteraction(state.emotions, trigger, now)
+        val baseUpdated = state.copy(
+            mood = nextEmotions.primaryEmotion.wireKey,
+            energy = nextEmotions.energy,
+            affection = nextEmotions.affection,
+            emotions = nextEmotions,
+            updatedAt = now,
+        )
+        val gAction = when (trigger) {
+            ActivityTrigger.FEED -> GamificationAction.FEED
+            ActivityTrigger.PLAY -> GamificationAction.PLAY
+            ActivityTrigger.WORK -> GamificationAction.WORK
+            ActivityTrigger.SLEEP -> GamificationAction.SLEEP
+            ActivityTrigger.CELEBRATE -> GamificationAction.CELEBRATE
+            else -> GamificationAction.PET
+        }
+        val updated = GamificationEngine.applyAction(
+            state = baseUpdated,
+            action = gAction,
+            totalMemoriesCount = petStore.loadMemories().size,
+        ).updatedState
+        petStore.saveState(updated)
+        serviceScope.launch {
+            val uid = runCatching { authManager.currentUser?.uid }.getOrNull()
+            if (uid != null) firestoreRepo.pushPetState(uid, updated)
         }
         overlayView?.triggerReaction(outcome.action, outcome.bubble, outcome.durationTicks)
+        val settings = petStore.loadSettings()
+        if (settings.voiceAutoSpeakOverlay) {
+            runCatching {
+                (application as? MochiApplication)?.container?.voiceManager
+                    ?.speak(outcome.bubble, pack.species, settings.voiceLocale)
+            }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -687,8 +743,8 @@ class PetOverlayService : Service() {
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("${state.petName} AI Pet ක්‍රියාත්මකයි 🐾")
-            .setContentText("තිරය මත පාවෙමින් සිටී • Chat: double-tap • Care: long-press")
+            .setContentTitle("${state.petName} AI Pet is active 🐾")
+            .setContentText("Floating on screen • Double-tap: chat • Hold: care menu")
             .setSmallIcon(android.R.drawable.star_on)
             .setContentIntent(openPending)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", stopPending)

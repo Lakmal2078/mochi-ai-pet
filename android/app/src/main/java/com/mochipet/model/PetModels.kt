@@ -1,5 +1,71 @@
 package com.mochipet.model
 
+enum class PetEmotion(
+    val wireKey: String,
+    val label: String,
+    val emoji: String,
+    val accentHex: String,
+) {
+    HAPPY("happy", "Happy", "😊", "#5FA882"),
+    LOVE("love", "Affectionate", "💖", "#D96C8A"),
+    EXCITED("excited", "Excited", "✨", "#F59E0B"),
+    CURIOUS("curious", "Curious", "🧐", "#38BDF8"),
+    CALM("calm", "Calm", "🌿", "#7BB896"),
+    SLEEPY("sleepy", "Sleepy", "💤", "#93A8D6"),
+    SAD("sad", "Lonely", "🥺", "#8B95B5"),
+    ANGRY("angry", "Grumpy", "😤", "#D65A65"),
+    PROUD("proud", "Proud", "🌟", "#E09F5A"),
+    DIZZY("dizzy", "Dizzy", "😵‍💫", "#B57EDC");
+
+    companion object {
+        fun fromKey(raw: String?): PetEmotion {
+            val cleaned = raw?.trim()?.lowercase().orEmpty()
+            return entries.firstOrNull { it.wireKey == cleaned } ?: when (cleaned) {
+                "playful" -> EXCITED
+                "working" -> CURIOUS
+                "needs_input" -> CURIOUS
+                "idle" -> CALM
+                else -> HAPPY
+            }
+        }
+    }
+}
+
+enum class PetGrowthStage(
+    val wireKey: String,
+    val displayName: String,
+    val tagline: String,
+    val emoji: String,
+    val minLevel: Int,
+) {
+    HATCHLING("hatchling", "Hatchling", "Just waking up to your world", "🌱", 1),
+    PLAYFUL("playful", "Playful Pal", "Full of bounce and curiosity", "🐾", 3),
+    COMPANION("companion", "True Companion", "Deeply bonded & remembers your rhythm", "🌸", 6),
+    SOULMATE("soulmate", "Sakura Soulmate", "Radiant lifelong digital friend", "👑", 10);
+
+    companion object {
+        fun forLevel(level: Int): PetGrowthStage {
+            return entries.lastOrNull { level >= it.minLevel } ?: HATCHLING
+        }
+
+        fun fromKey(raw: String?, fallbackLevel: Int = 1): PetGrowthStage {
+            val cleaned = raw?.trim()?.lowercase().orEmpty()
+            return entries.firstOrNull { it.wireKey == cleaned } ?: forLevel(fallbackLevel)
+        }
+    }
+}
+
+data class EmotionProfile(
+    val happiness: Int = 78,
+    val affection: Int = 55,
+    val energy: Int = 92,
+    val hunger: Int = 82, // 100 = well-fed, 0 = very hungry
+    val calmness: Int = 85,
+    val curiosity: Int = 72,
+    val primaryEmotion: PetEmotion = PetEmotion.HAPPY,
+    val lastInteractionAt: Long = System.currentTimeMillis(),
+)
+
 data class PetPersonalityProfile(
     val role: String = "warm, cheerful, playful anime companion",
     val tap: List<String> = listOf("Hello there! ✨", "Mrrp! 🐾", "How are you doing? 💖"),
@@ -47,11 +113,23 @@ data class PetPackManifest(
 data class PetState(
     val activePetId: String = "mochi-cat",
     val petName: String = "Mochi",
-    val mood: String = "idle",
-    val energy: Int = 100,
-    val affection: Int = 50,
+    val mood: String = "happy",
+    val energy: Int = 92,
+    val affection: Int = 55,
     val scale: Float = 1.0f,
     val updatedAt: Long = System.currentTimeMillis(),
+    val emotions: EmotionProfile = EmotionProfile(
+        affection = affection,
+        energy = energy,
+        primaryEmotion = PetEmotion.fromKey(mood),
+        lastInteractionAt = updatedAt,
+    ),
+    val xp: Int = 0,
+    val level: Int = 1,
+    val growthStage: PetGrowthStage = PetGrowthStage.HATCHLING,
+    val streakDays: Int = 1,
+    val lastCheckInDate: String = "",
+    val unlockedBadges: List<String> = emptyList(),
 )
 
 data class ChatMessage(
@@ -68,10 +146,13 @@ data class PetMemory(
     val fact: String,
     val category: String = "general",
     val updatedAt: Long = System.currentTimeMillis(),
+    val importance: Int = 3,
+    val source: String = "user",
 )
 
 enum class AiMode {
     HYBRID,
+    FIREBASE_AI,
     CLOUD_ONLY,
     OLLAMA_ONLY,
     OFFLINE_ONLY,
@@ -88,6 +169,9 @@ data class AppSettings(
     val showBubbles: Boolean = true,
     val deviceEventReactions: Boolean = true,
     val appAwareReactions: Boolean = false,
+    val voiceRepliesEnabled: Boolean = false,
+    val voiceAutoSpeakOverlay: Boolean = false,
+    val voiceLocale: String = "en-US",
 )
 
 enum class PetAction(val row: Int, val frameCount: Int) {

@@ -21,11 +21,23 @@ service cloud.firestore {
     // Fields:
     //   - activePetId: string (required, ^[a-z0-9_-]{1,48}$)
     //   - petName: string (required, 1..40 chars)
-    //   - mood: string (required, enum: idle|happy|sleepy|working|excited|dizzy|playful|needs_input)
+    //   - mood: string (required, enum of valid PetEmotion / PetMood values)
     //   - energy: int (required, 0..100)
     //   - affection: int (required, 0..100)
     //   - scale: number (required, 0.4..3.0)
     //   - updatedAt: int (required, positive epoch milliseconds)
+    //   - happiness: int (optional, 0..100)
+    //   - hunger: int (optional, 0..100)
+    //   - calmness: int (optional, 0..100)
+    //   - curiosity: int (optional, 0..100)
+    //   - primaryEmotion: string (optional, valid mood/emotion enum)
+    //   - lastInteractionAt: int (optional, > 0)
+    //   - xp: int (optional, 0..1000000)
+    //   - level: int (optional, 1..50)
+    //   - growthStage: string (optional, hatchling|playful|companion|soulmate)
+    //   - streakDays: int (optional, 1..3650)
+    //   - lastCheckInDate: string (optional, 0..16 chars)
+    //   - unlockedBadges: list<string> (optional, <= 32 items)
     //
     // Subcollection: users/{userId}/messages
     // Document ID: {messageId} (1..80 chars, matches field 'id')
@@ -44,6 +56,8 @@ service cloud.firestore {
     //   - fact: string (required, 1..300 chars)
     //   - category: string (required, 1..32 chars)
     //   - updatedAt: int (required, positive epoch milliseconds)
+    //   - importance: int (optional, 1..5)
+    //   - source: string (optional, enum: ai|user|system)
     //
     // ===============================================================
 
@@ -100,17 +114,34 @@ service cloud.firestore {
           data[field].size() <= maxLen);
     }
 
+    function isValidOptionalIntRange(data, field, minVal, maxVal) {
+      return !(field in data) ||
+        (data[field] is int &&
+          data[field] >= minVal &&
+          data[field] <= maxVal);
+    }
+
     function isValidMood(mood) {
       return mood in [
         'idle',
         'happy',
+        'love',
         'sleepy',
         'working',
         'excited',
         'dizzy',
         'playful',
-        'needs_input'
+        'needs_input',
+        'sad',
+        'angry',
+        'curious',
+        'calm',
+        'proud'
       ];
+    }
+
+    function isValidGrowthStage(stage) {
+      return stage in ['hatchling', 'playful', 'companion', 'soulmate'];
     }
 
     // ===============================================================
@@ -129,7 +160,27 @@ service cloud.firestore {
     }
 
     function isValidPetState(data) {
-      return hasOnlyAllowedFields(['activePetId', 'petName', 'mood', 'energy', 'affection', 'scale', 'updatedAt']) &&
+      return hasOnlyAllowedFields([
+          'activePetId',
+          'petName',
+          'mood',
+          'energy',
+          'affection',
+          'scale',
+          'updatedAt',
+          'happiness',
+          'hunger',
+          'calmness',
+          'curiosity',
+          'primaryEmotion',
+          'lastInteractionAt',
+          'xp',
+          'level',
+          'growthStage',
+          'streakDays',
+          'lastCheckInDate',
+          'unlockedBadges'
+        ]) &&
         hasRequiredFields(['activePetId', 'petName', 'mood', 'energy', 'affection', 'scale', 'updatedAt']) &&
         data.activePetId is string &&
         data.activePetId.matches("^[a-z0-9_-]{1,48}$") &&
@@ -148,7 +199,19 @@ service cloud.firestore {
         data.scale >= 0.4 &&
         data.scale <= 3.0 &&
         data.updatedAt is int &&
-        data.updatedAt > 0;
+        data.updatedAt > 0 &&
+        isValidOptionalIntRange(data, 'happiness', 0, 100) &&
+        isValidOptionalIntRange(data, 'hunger', 0, 100) &&
+        isValidOptionalIntRange(data, 'calmness', 0, 100) &&
+        isValidOptionalIntRange(data, 'curiosity', 0, 100) &&
+        (!('primaryEmotion' in data) || (data.primaryEmotion is string && isValidMood(data.primaryEmotion))) &&
+        (!('lastInteractionAt' in data) || (data.lastInteractionAt is int && data.lastInteractionAt > 0)) &&
+        isValidOptionalIntRange(data, 'xp', 0, 1000000) &&
+        isValidOptionalIntRange(data, 'level', 1, 50) &&
+        (!('growthStage' in data) || (data.growthStage is string && isValidGrowthStage(data.growthStage))) &&
+        isValidOptionalIntRange(data, 'streakDays', 1, 3650) &&
+        isValidOptionalString(data, 'lastCheckInDate', 0, 16) &&
+        (!('unlockedBadges' in data) || (data.unlockedBadges is list && data.unlockedBadges.size() <= 32));
     }
 
     function isValidChatMessage(data, messageId) {
@@ -171,7 +234,7 @@ service cloud.firestore {
     }
 
     function isValidPetMemory(data, memoryId) {
-      return hasOnlyAllowedFields(['id', 'fact', 'category', 'updatedAt']) &&
+      return hasOnlyAllowedFields(['id', 'fact', 'category', 'updatedAt', 'importance', 'source']) &&
         hasRequiredFields(['id', 'fact', 'category', 'updatedAt']) &&
         data.id is string &&
         data.id == memoryId &&
@@ -184,7 +247,9 @@ service cloud.firestore {
         data.category.size() >= 1 &&
         data.category.size() <= 32 &&
         data.updatedAt is int &&
-        data.updatedAt > 0;
+        data.updatedAt > 0 &&
+        isValidOptionalIntRange(data, 'importance', 1, 5) &&
+        (!('source' in data) || (data.source is string && data.source in ['ai', 'user', 'system']));
     }
 
     // ===============================================================

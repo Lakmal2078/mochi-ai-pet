@@ -43,13 +43,13 @@ object SpriteSheetMath {
     }
 
     fun actionForMood(mood: String): PetAction = when (mood.lowercase()) {
-        "happy" -> PetAction.WAVE
-        "excited", "celebrate" -> PetAction.READY
+        "happy", "love" -> PetAction.WAVE
+        "excited", "celebrate", "proud" -> PetAction.READY
         "working", "coding" -> PetAction.RUNNING
-        "dizzy", "blocked", "error" -> PetAction.BLOCKED
-        "needs_input", "curious", "waiting" -> PetAction.NEEDS_INPUT
+        "dizzy", "blocked", "error", "angry" -> PetAction.BLOCKED
+        "needs_input", "curious", "waiting", "sad" -> PetAction.NEEDS_INPUT
         "playful", "jump" -> PetAction.JUMP
-        "sleepy" -> PetAction.IDLE
+        "sleepy", "calm" -> PetAction.IDLE
         else -> PetAction.IDLE
     }
 }

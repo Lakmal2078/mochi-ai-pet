@@ -1,9 +1,13 @@
 package com.mochipet
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -14,7 +18,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.OpenInFull
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -22,19 +28,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.mochipet.ai.HybridAiEngine
-import com.mochipet.data.PetStore
-import com.mochipet.firebase.FirebaseAuthManager
-import com.mochipet.firebase.FirestoreRepository
+import androidx.core.content.ContextCompat
+import com.mochipet.emotion.EmotionEngine
+import com.mochipet.gamification.GamificationAction
+import com.mochipet.gamification.GamificationEngine
+import com.mochipet.memory.MemoryManager
 import com.mochipet.model.ChatMessage
 import com.mochipet.model.PetAction
 import com.mochipet.overlay.PetOverlayService
 import com.mochipet.sprite.SpriteSheetMath
+import com.mochipet.ui.theme.MochiAppTheme
+import com.mochipet.ui.theme.MochiColors
 import kotlinx.coroutines.launch
 import java.util.UUID
 
 /**
  * Translucent floating Mini-Chat popup triggered by double-tapping Mochi on screen.
+ * Powered by CompanionBrain (Firebase AI Logic), EmotionEngine, GamificationEngine, and Voice STT/TTS.
  */
 class MiniChatActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -64,18 +74,131 @@ private fun MiniChatOverlayDialog(
     onExpandFullApp: () -> Unit,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val store = remember { PetStore(context) }
-    val aiEngine = remember { HybridAiEngine() }
-    val authManager = remember { FirebaseAuthManager() }
-    val firestoreRepo = remember { FirestoreRepository() }
+    val container = remember { (context.applicationContext as MochiApplication).container }
+    val store = container.store
+    val brain = container.companionBrain
+    val authManager = container.authManager
+    val firestoreRepo = container.firestoreRepo
+    val voiceManager = container.voiceManager
     val scope = rememberCoroutineScope()
 
-    val petState = remember { store.loadState() }
+    var petState by remember { mutableStateOf(store.loadState()) }
     val activePack = remember(petState.activePetId) { store.getPetPack(petState.activePetId) }
     val settings = remember { store.loadSettings() }
     var messages by remember { mutableStateOf(store.loadMessages().takeLast(6)) }
     var input by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
+    val isListening by voiceManager.isListening.collectAsState()
+
+    fun sendQuickMessage(rawText: String, fromVoice: Boolean = false) {
+        val text = rawText.trim()
+        if (text.isEmpty() || sending) return
+        sending = true
+        val userMsg = ChatMessage(
+            id = UUID.randomUUID().toString(),
+            role = "user",
+            content = text,
+            deviceId = store.getDeviceId(),
+        )
+        val allBefore = store.loadMessages() + userMsg
+        store.saveMessages(allBefore)
+        messages = allBefore.takeLast(6)
+
+        if (PetOverlayService.isServiceRunning) {
+            context.startService(
+                Intent(context, PetOverlayService::class.java).apply {
+                    action = PetOverlayService.ACTION_REACT
+                    putExtra(PetOverlayService.EXTRA_PET_ACTION, PetAction.RUNNING.name)
+                    putExtra(PetOverlayService.EXTRA_BUBBLE, "Thinking... ✨")
+                },
+            )
+        }
+
+        scope.launch {
+            val uid = runCatching { authManager.currentUser?.uid }.getOrNull()
+            if (uid != null) firestoreRepo.saveMessage(uid, userMsg)
+
+            val existingMemories = store.loadMemories()
+            val turn = brain.respond(
+                userText = text,
+                state = petState,
+                pack = activePack,
+                recentMessages = allBefore.dropLast(1),
+                memories = existingMemories,
+                settings = settings,
+                deviceId = store.getDeviceId(),
+            )
+
+            val updatedList = store.loadMessages() + turn.assistantMessage
+            store.saveMessages(updatedList)
+            messages = updatedList.takeLast(6)
+
+            var updatedMemories = existingMemories
+            var savedMemory = turn.extractedMemoryFact?.let { fact ->
+                val merge = MemoryManager.mergeMemory(
+                    existing = existingMemories,
+                    fact = fact,
+                    category = turn.extractedMemoryCategory ?: "general",
+                    source = "ai",
+                )
+                updatedMemories = merge.memories
+                store.saveMemories(updatedMemories)
+                merge.addedOrUpdated
+            }
+
+            val now = System.currentTimeMillis()
+            val nextEmotions = EmotionEngine.applyAiSentiment(
+                profile = petState.emotions,
+                emotionKey = turn.emotion.wireKey,
+                affectionDelta = turn.affectionDelta,
+                nowMs = now,
+            )
+            val reward = GamificationEngine.applyAction(
+                state = petState.copy(
+                    mood = nextEmotions.primaryEmotion.wireKey,
+                    energy = nextEmotions.energy,
+                    affection = nextEmotions.affection,
+                    emotions = nextEmotions,
+                    updatedAt = now,
+                ),
+                action = if (fromVoice) GamificationAction.VOICE_CHAT else GamificationAction.CHAT,
+                totalMemoriesCount = updatedMemories.size,
+            )
+            petState = reward.updatedState
+            store.saveState(petState)
+
+            if (uid != null) {
+                firestoreRepo.saveMessage(uid, turn.assistantMessage)
+                firestoreRepo.pushPetState(uid, petState)
+                savedMemory?.let { firestoreRepo.saveMemory(uid, it) }
+            }
+
+            if (PetOverlayService.isServiceRunning) {
+                val reactAction = SpriteSheetMath.actionForMood(turn.emotion.wireKey)
+                context.startService(
+                    Intent(context, PetOverlayService::class.java).apply {
+                        action = PetOverlayService.ACTION_REACT
+                        putExtra(PetOverlayService.EXTRA_PET_ACTION, reactAction.name)
+                        putExtra(PetOverlayService.EXTRA_BUBBLE, turn.bubbleText)
+                    },
+                )
+            }
+            if (settings.voiceRepliesEnabled || fromVoice) {
+                voiceManager.speak(turn.assistantMessage.content, activePack.species, settings.voiceLocale)
+            }
+            sending = false
+        }
+    }
+
+    val micPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) {
+            voiceManager.startListening(
+                localeTag = settings.voiceLocale,
+                onResult = { spoken -> sendQuickMessage(spoken, fromVoice = true) },
+                onError = {},
+            )
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -94,7 +217,7 @@ private fun MiniChatOverlayDialog(
             tonalElevation = 8.dp,
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 260.dp, max = 420.dp)
+                .heightIn(min = 260.dp, max = 440.dp)
                 .clickable(
                     indication = null,
                     interactionSource = remember { MutableInteractionSource() },
@@ -112,7 +235,7 @@ private fun MiniChatOverlayDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = "${petState.petName} Quick Chat 🐾",
+                        text = "${petState.petName} Quick Chat ${petState.emotions.primaryEmotion.emoji}",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                     )
@@ -138,7 +261,7 @@ private fun MiniChatOverlayDialog(
                     if (messages.isEmpty()) {
                         item {
                             Text(
-                                "මෝචිට ඉක්මනින් පණිවිඩයක් යවන්න! ✨",
+                                text = "Send a quick message or tap the mic to talk with ${petState.petName}! ✨",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.secondary,
                             )
@@ -157,7 +280,7 @@ private fun MiniChatOverlayDialog(
                             ) {
                                 Text(
                                     text = msg.content,
-                                    color = if (isUser) Color.White else Color(0xFF493642),
+                                    color = if (isUser) Color.White else MochiColors.TextPrimary,
                                     style = MaterialTheme.typography.bodyMedium,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                                 )
@@ -172,10 +295,38 @@ private fun MiniChatOverlayDialog(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
+                    IconButton(
+                        enabled = !sending,
+                        onClick = {
+                            if (isListening) {
+                                voiceManager.stopListening()
+                            } else {
+                                val hasPerm = ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.RECORD_AUDIO,
+                                ) == PackageManager.PERMISSION_GRANTED
+                                if (hasPerm) {
+                                    voiceManager.startListening(
+                                        localeTag = settings.voiceLocale,
+                                        onResult = { spoken -> sendQuickMessage(spoken, fromVoice = true) },
+                                        onError = {},
+                                    )
+                                } else {
+                                    micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                }
+                            }
+                        },
+                    ) {
+                        Icon(
+                            imageVector = if (isListening) Icons.Default.Stop else Icons.Default.Mic,
+                            contentDescription = "Voice input",
+                            tint = if (isListening) MochiColors.Error else MochiColors.Primary,
+                        )
+                    }
                     OutlinedTextField(
                         value = input,
                         onValueChange = { input = it },
-                        placeholder = { Text("මෝචිට කියන්න...") },
+                        placeholder = { Text(if (isListening) "Listening..." else "Say something to ${petState.petName}...") },
                         modifier = Modifier.weight(1f),
                         singleLine = true,
                         enabled = !sending,
@@ -186,58 +337,7 @@ private fun MiniChatOverlayDialog(
                         onClick = {
                             val text = input.trim()
                             input = ""
-                            sending = true
-                            val userMsg = ChatMessage(
-                                id = UUID.randomUUID().toString(),
-                                role = "user",
-                                content = text,
-                                deviceId = store.getDeviceId(),
-                            )
-                            val allBefore = store.loadMessages() + userMsg
-                            store.saveMessages(allBefore)
-                            messages = allBefore.takeLast(6)
-
-                            if (PetOverlayService.isServiceRunning) {
-                                context.startService(
-                                    Intent(context, PetOverlayService::class.java).apply {
-                                        action = PetOverlayService.ACTION_REACT
-                                        putExtra(PetOverlayService.EXTRA_PET_ACTION, PetAction.RUNNING.name)
-                                        putExtra(PetOverlayService.EXTRA_BUBBLE, "Thinking... ✨")
-                                    },
-                                )
-                            }
-
-                            scope.launch {
-                                val uid = authManager.currentUser?.uid
-                                if (uid != null) {
-                                    firestoreRepo.saveMessage(uid, userMsg)
-                                }
-                                val res = aiEngine.sendMessage(text, petState.petName, settings, store.getDeviceId(), activePack)
-                                val updatedList = store.loadMessages() + res.assistantMessage
-                                store.saveMessages(updatedList)
-                                messages = updatedList.takeLast(6)
-                                val updatedState = petState.copy(
-                                    mood = res.newMood,
-                                    affection = (petState.affection + 1).coerceAtMost(100),
-                                    updatedAt = System.currentTimeMillis(),
-                                )
-                                store.saveState(updatedState)
-                                if (uid != null) {
-                                    firestoreRepo.saveMessage(uid, res.assistantMessage)
-                                    firestoreRepo.pushPetState(uid, updatedState)
-                                }
-                                if (PetOverlayService.isServiceRunning) {
-                                    val reactAction = SpriteSheetMath.actionForMood(res.newMood)
-                                    context.startService(
-                                        Intent(context, PetOverlayService::class.java).apply {
-                                            action = PetOverlayService.ACTION_REACT
-                                            putExtra(PetOverlayService.EXTRA_PET_ACTION, reactAction.name)
-                                            putExtra(PetOverlayService.EXTRA_BUBBLE, res.assistantMessage.content)
-                                        },
-                                    )
-                                }
-                                sending = false
-                            }
+                            sendQuickMessage(text)
                         },
                     ) {
                         Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send")
