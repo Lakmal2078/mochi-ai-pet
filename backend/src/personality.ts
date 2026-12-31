@@ -8,7 +8,7 @@ export interface LocalReplyResult {
 export function buildLocalFallbackReply(message: string, petName: string): LocalReplyResult {
   const text = message.toLowerCase();
 
-  if (/(hello|hi\\b|hey|ආයුබෝවන්|හායි|හෙලෝ)/.test(text)) {
+  if (/(hello|hi\b|hey|ආයුබෝවන්|හායි|හෙලෝ)/.test(text)) {
     return {
       reply: `Mrrp! හෙලෝ! මම ${petName}. අද අපි මොනවද කරන්නේ? ฅ^•ﻌ•^ฅ`,
       mood: "happy",
@@ -47,7 +47,7 @@ export function buildLocalFallbackReply(message: string, petName: string): Local
 export function buildSystemPrompt(state: PetStateRow, memories: PetMemoryRow[]): string {
   const memoryBlock =
     memories.length > 0
-      ? memories.slice(0, 20).map((m) => `- [${m.category}] ${m.fact.slice(0, 240)}`).join("\\n")
+      ? memories.slice(0, 20).map((m) => `- [${m.category}] ${m.fact.slice(0, 240)}`).join("\n")
       : "- No saved memories yet.";
 
   return [
@@ -61,7 +61,7 @@ export function buildSystemPrompt(state: PetStateRow, memories: PetMemoryRow[]):
     memoryBlock,
     "Do not store passwords, authentication tokens, financial details, or other secrets. Only suggest a memory for a stable preference or fact the user clearly wants remembered.",
     "If a user asks to delete or correct a memory, acknowledge the request and do not recreate the deleted or corrected fact.",
-    "Output valid JSON ONLY with keys: {\\"reply\\": string, \\"mood\\": \\"idle\\"|\\"happy\\"|\\"sleepy\\"|\\"working\\"|\\"excited\\", \\"memory\\": string|null}.",
+    'Output valid JSON only with keys reply, mood, and memory. Mood must be idle, happy, sleepy, working, or excited; memory must be a string or null.',
     "Set memory only for a useful, durable, non-sensitive fact; otherwise set it to null.",
-  ].join("\\n");
+  ].join("\n");
 }
