@@ -42,7 +42,7 @@ function createMockDb(): D1Database {
           }
           return { results: [] as T[] };
         },
-        async run() {
+        async run() {\n          let changes = 0;
           if (query.startsWith("INSERT INTO pet_state")) {
             states.set(String(bound[0]), {
               user_id: String(bound[0]),
@@ -109,7 +109,7 @@ function createMockDb(): D1Database {
               updated_at: Number(bound[5]),
             });
           }
-          return { success: true };
+          return { success: true, meta: { changes } };
         },
       };
       return stmt;
@@ -332,6 +332,30 @@ describe("Mochi AI Pet Backend API", () => {
       env,
     );
     expect(pushRes.status).toBe(200);
+    const pushData = (await pushRes.json()) as { accepted: number };
+    expect(pushData.accepted).toBe(2);
+
+    const duplicateRes = await app.request(
+      "/v1/sync/push",
+      {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          messages: [
+            {
+              id: "offline-1",
+              deviceId: "android-1",
+              role: "user",
+              content: "Offline හෙලෝ!",
+              createdAt: 1700000001000,
+            },
+          ],
+        }),
+      },
+      env,
+    );
+    const duplicateData = (await duplicateRes.json()) as { accepted: number };
+    expect(duplicateData.accepted).toBe(0);
 
     const syncRes = await app.request("/v1/sync?since=0", { headers }, env);
     const syncData = (await syncRes.json()) as { messages: ChatMessageRow[] };
