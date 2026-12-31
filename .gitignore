@@ -15,3 +15,6 @@ __pycache__/
 *.sqlite
 .env
 .dev.vars
+.agents/
+.claude/
+skills-lock.json
