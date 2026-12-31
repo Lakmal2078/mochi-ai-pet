@@ -27,6 +27,7 @@ import com.mochipet.data.PetStore
 import com.mochipet.model.ChatMessage
 import com.mochipet.model.PetAction
 import com.mochipet.overlay.PetOverlayService
+import com.mochipet.sprite.SpriteSheetMath
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -66,6 +67,7 @@ private fun MiniChatOverlayDialog(
     val scope = rememberCoroutineScope()
 
     val petState = remember { store.loadState() }
+    val activePack = remember(petState.activePetId) { store.getPetPack(petState.activePetId) }
     val settings = remember { store.loadSettings() }
     var messages by remember { mutableStateOf(store.loadMessages().takeLast(6)) }
     var input by remember { mutableStateOf("") }
@@ -191,8 +193,18 @@ private fun MiniChatOverlayDialog(
                             store.saveMessages(allBefore)
                             messages = allBefore.takeLast(6)
 
+                            if (PetOverlayService.isServiceRunning) {
+                                context.startService(
+                                    Intent(context, PetOverlayService::class.java).apply {
+                                        action = PetOverlayService.ACTION_REACT
+                                        putExtra(PetOverlayService.EXTRA_PET_ACTION, PetAction.RUNNING.name)
+                                        putExtra(PetOverlayService.EXTRA_BUBBLE, "හිතනවා... ✨")
+                                    },
+                                )
+                            }
+
                             scope.launch {
-                                val res = aiEngine.sendMessage(text, petState.petName, settings, store.getDeviceId())
+                                val res = aiEngine.sendMessage(text, petState.petName, settings, store.getDeviceId(), activePack)
                                 val updatedList = store.loadMessages() + res.assistantMessage
                                 store.saveMessages(updatedList)
                                 messages = updatedList.takeLast(6)
@@ -204,10 +216,11 @@ private fun MiniChatOverlayDialog(
                                     ),
                                 )
                                 if (PetOverlayService.isServiceRunning) {
+                                    val reactAction = SpriteSheetMath.actionForMood(res.newMood)
                                     context.startService(
                                         Intent(context, PetOverlayService::class.java).apply {
                                             action = PetOverlayService.ACTION_REACT
-                                            putExtra(PetOverlayService.EXTRA_PET_ACTION, PetAction.WAVE.name)
+                                            putExtra(PetOverlayService.EXTRA_PET_ACTION, reactAction.name)
                                             putExtra(PetOverlayService.EXTRA_BUBBLE, res.assistantMessage.content)
                                         },
                                     )

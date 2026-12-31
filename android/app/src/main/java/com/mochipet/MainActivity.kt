@@ -11,10 +11,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -25,15 +29,20 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.mochipet.ai.HybridAiEngine
 import com.mochipet.data.PetStore
 import com.mochipet.model.*
+import com.mochipet.overlay.ActivityMapper
+import com.mochipet.overlay.AppUsageMonitor
 import com.mochipet.overlay.PetOverlayService
+import com.mochipet.sprite.SpriteSheetMath
 import com.mochipet.sprite.SpriteSheetRenderer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -84,6 +93,11 @@ object MochiColors {
     val Error = Color(0xFFD65A65)
 }
 
+private fun parseThemeColor(hex: String): Color {
+    return runCatching { Color(android.graphics.Color.parseColor(hex)) }
+        .getOrDefault(MochiColors.Blossom)
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MochiMainScreen(initialTab: Int = 0) {
@@ -100,6 +114,11 @@ fun MochiMainScreen(initialTab: Int = 0) {
     var petPacks by remember { mutableStateOf(store.listPetPacks()) }
     var overlayActive by remember { mutableStateOf(PetOverlayService.isServiceRunning) }
     var statusBanner by remember { mutableStateOf<String?>(null) }
+    var actionSeed by remember { mutableIntStateOf(0) }
+
+    val activePack = remember(petPacks, petState.activePetId) {
+        petPacks.firstOrNull { it.id == petState.activePetId } ?: store.getPetPack(petState.activePetId)
+    }
 
     fun startOrStopOverlay(enable: Boolean) {
         if (enable) {
@@ -119,7 +138,7 @@ fun MochiMainScreen(initialTab: Int = 0) {
                 context.startService(svc)
             }
             overlayActive = true
-            statusBanner = "Mochi Floating Overlay සක්‍රීය කළා! 🐾"
+            statusBanner = "${petState.petName} Floating Overlay සක්‍රීය කළා! 🐾"
         } else {
             context.stopService(Intent(context, PetOverlayService::class.java))
             overlayActive = false
@@ -180,7 +199,7 @@ fun MochiMainScreen(initialTab: Int = 0) {
                     selected = selectedTab == 2,
                     onClick = { selectedTab = 2 },
                     icon = { Icon(Icons.Default.Style, contentDescription = null) },
-                    label = { Text("Packs") },
+                    label = { Text("Packs (${petPacks.size})") },
                 )
                 NavigationBarItem(
                     selected = selectedTab == 3,
@@ -220,27 +239,31 @@ fun MochiMainScreen(initialTab: Int = 0) {
             when (selectedTab) {
                 0 -> PetHomeTab(
                     petState = petState,
+                    activePack = activePack,
                     overlayActive = overlayActive,
                     onToggleOverlay = { startOrStopOverlay(it) },
-                    onQuickAction = { action, mood, bubble ->
+                    onActivityTrigger = { trigger ->
+                        val outcome = ActivityMapper.reactionFor(trigger, activePack, seed = actionSeed++)
                         val updated = petState.copy(
-                            mood = mood,
-                            affection = (petState.affection + 2).coerceAtMost(100),
-                            energy = if (mood == "sleepy") 100 else (petState.energy - 1).coerceAtLeast(10),
+                            mood = outcome.mood,
+                            affection = (petState.affection + outcome.affectionDelta).coerceIn(0, 100),
+                            energy = (petState.energy + outcome.energyDelta).coerceIn(5, 100),
                             updatedAt = System.currentTimeMillis(),
                         )
                         petState = updated
                         store.saveState(updated)
+                        statusBanner = "${activePack.shortName}: ${outcome.bubble}"
                         if (overlayActive) {
                             context.startService(
                                 Intent(context, PetOverlayService::class.java).apply {
-                                    this.action = PetOverlayService.ACTION_REACT
-                                    putExtra(PetOverlayService.EXTRA_PET_ACTION, action.name)
-                                    putExtra(PetOverlayService.EXTRA_BUBBLE, bubble)
+                                    action = PetOverlayService.ACTION_REACT
+                                    putExtra(PetOverlayService.EXTRA_PET_ACTION, outcome.action.name)
+                                    putExtra(PetOverlayService.EXTRA_BUBBLE, outcome.bubble)
                                 },
                             )
                         }
                         scope.launch { aiEngine.pushState(updated, settings) }
+                        outcome.action
                     },
                 )
 
@@ -256,8 +279,17 @@ fun MochiMainScreen(initialTab: Int = 0) {
                         )
                         messages = messages + userMsg
                         store.saveMessages(messages)
+                        if (overlayActive) {
+                            context.startService(
+                                Intent(context, PetOverlayService::class.java).apply {
+                                    action = PetOverlayService.ACTION_REACT
+                                    putExtra(PetOverlayService.EXTRA_PET_ACTION, PetAction.RUNNING.name)
+                                    putExtra(PetOverlayService.EXTRA_BUBBLE, "හිතනවා... ✨")
+                                },
+                            )
+                        }
                         scope.launch {
-                            val reply = aiEngine.sendMessage(text, petState.petName, settings, store.getDeviceId())
+                            val reply = aiEngine.sendMessage(text, petState.petName, settings, store.getDeviceId(), activePack)
                             messages = messages + reply.assistantMessage
                             store.saveMessages(messages)
                             petState = petState.copy(
@@ -267,10 +299,11 @@ fun MochiMainScreen(initialTab: Int = 0) {
                             )
                             store.saveState(petState)
                             if (overlayActive) {
+                                val reactAction = SpriteSheetMath.actionForMood(reply.newMood)
                                 context.startService(
                                     Intent(context, PetOverlayService::class.java).apply {
-                                        this.action = PetOverlayService.ACTION_REACT
-                                        putExtra(PetOverlayService.EXTRA_PET_ACTION, PetAction.WAVE.name)
+                                        action = PetOverlayService.ACTION_REACT
+                                        putExtra(PetOverlayService.EXTRA_PET_ACTION, reactAction.name)
                                         putExtra(PetOverlayService.EXTRA_BUBBLE, reply.assistantMessage.content)
                                     },
                                 )
@@ -283,7 +316,12 @@ fun MochiMainScreen(initialTab: Int = 0) {
                     packs = petPacks,
                     activePetId = petState.activePetId,
                     onSelectPack = { pack ->
-                        petState = petState.copy(activePetId = pack.id, updatedAt = System.currentTimeMillis())
+                        petState = petState.copy(
+                            activePetId = pack.id,
+                            petName = pack.shortName,
+                            mood = "happy",
+                            updatedAt = System.currentTimeMillis(),
+                        )
                         store.saveState(petState)
                         if (overlayActive) {
                             context.startService(
@@ -291,9 +329,16 @@ fun MochiMainScreen(initialTab: Int = 0) {
                                     action = PetOverlayService.ACTION_RELOAD
                                 },
                             )
+                            context.startService(
+                                Intent(context, PetOverlayService::class.java).apply {
+                                    action = PetOverlayService.ACTION_REACT
+                                    putExtra(PetOverlayService.EXTRA_PET_ACTION, PetAction.WAVE.name)
+                                    putExtra(PetOverlayService.EXTRA_BUBBLE, "හෙලෝ! මම ${pack.shortName}! ✨")
+                                },
+                            )
                         }
                         scope.launch { aiEngine.pushState(petState, settings) }
-                        statusBanner = "${pack.displayName} තෝරා ගත්තා!"
+                        statusBanner = "${pack.displayName} තෝරා ගත්තා! ✨"
                     },
                     onImportZip = { uri ->
                         store.importPetZip(uri).fold(
@@ -332,23 +377,31 @@ fun MochiMainScreen(initialTab: Int = 0) {
 @Composable
 fun PetHomeTab(
     petState: PetState,
+    activePack: PetPackManifest,
     overlayActive: Boolean,
     onToggleOverlay: (Boolean) -> Unit,
-    onQuickAction: (PetAction, String, String) -> Unit,
+    onActivityTrigger: (ActivityTrigger) -> PetAction,
 ) {
     val context = LocalContext.current
-    var previewAction by remember { mutableStateOf(PetAction.IDLE) }
+    var previewAction by remember(activePack.id) { mutableStateOf(PetAction.IDLE) }
     var frame by remember { mutableIntStateOf(0) }
-    val renderer = remember(petState.activePetId) {
-        SpriteSheetRenderer.loadForPet(context, petState.activePetId)
+    var lookOffset by remember { mutableStateOf<Pair<Float, Float>?>(null) }
+
+    val renderer = remember(activePack.id) {
+        SpriteSheetRenderer.loadForPet(context, activePack.id)
+    }
+    DisposableEffect(renderer) {
+        onDispose { renderer?.recycle() }
     }
 
-    LaunchedEffect(petState.activePetId, previewAction) {
+    LaunchedEffect(activePack.id, previewAction) {
         while (true) {
-            delay(150L)
+            delay(145L)
             frame++
         }
     }
+
+    val accent = remember(activePack.themeColor) { parseThemeColor(activePack.themeColor) }
 
     Column(
         modifier = Modifier
@@ -356,42 +409,97 @@ fun PetHomeTab(
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        // Interactive Preview Card with 16-way look tracking
         Card(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(1.5.dp, accent.copy(alpha = 0.7f), RoundedCornerShape(16.dp))
+                .pointerInput(activePack.id) {
+                    detectTapGestures(
+                        onTap = {
+                            lookOffset = null
+                            previewAction = onActivityTrigger(ActivityTrigger.TAP)
+                        },
+                    )
+                }
+                .pointerInput(activePack.id) {
+                    detectDragGestures(
+                        onDragStart = { offset ->
+                            lookOffset = Pair(offset.x - size.width / 2f, offset.y - size.height / 2f)
+                        },
+                        onDrag = { change, _ ->
+                            lookOffset = Pair(
+                                change.position.x - size.width / 2f,
+                                change.position.y - size.height / 2f,
+                            )
+                        },
+                        onDragEnd = { lookOffset = null },
+                        onDragCancel = { lookOffset = null },
+                    )
+                },
+            shape = RoundedCornerShape(16.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(20.dp),
+                    .padding(18.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                val bmp = remember(renderer, previewAction, frame) {
-                    renderer?.getFrameBitmap(previewAction, frame)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(10.dp)
+                            .clip(CircleShape)
+                            .background(accent),
+                    )
+                    Text(
+                        activePack.displayName,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MochiColors.TextMuted,
+                    )
+                }
+                Spacer(Modifier.height(6.dp))
+                val currentLook = lookOffset
+                val bmp = remember(renderer, previewAction, frame, currentLook) {
+                    if (currentLook != null) {
+                        renderer?.getLookFrameBitmap(currentLook.first, currentLook.second)
+                    } else {
+                        renderer?.getFrameBitmap(previewAction, frame)
+                    }
                 }
                 if (bmp != null) {
                     Image(
                         bitmap = bmp.asImageBitmap(),
                         contentDescription = petState.petName,
-                        modifier = Modifier.size(160.dp),
+                        modifier = Modifier.size(156.dp),
                     )
                 }
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(6.dp))
                 Text(
                     "${petState.petName} • Mood: ${petState.mood}",
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                 )
+                Text(
+                    "ඇඟිල්ල ගෙනියන්න — ඇස් හැරී බලනවා • Tap කරන්න",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MochiColors.TextMuted,
+                )
                 Spacer(Modifier.height(8.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text("⚡ Energy: ${petState.energy}%")
-                    Text("💖 Affection: ${petState.affection}%")
+                    Text("⚡ Energy: ${petState.energy}%", fontWeight = FontWeight.Medium)
+                    Text("💖 Affection: ${petState.affection}%", fontWeight = FontWeight.Medium)
                 }
             }
         }
 
+        // Overlay Toggle Card
         Card(modifier = Modifier.fillMaxWidth()) {
             Row(
                 modifier = Modifier
@@ -403,12 +511,41 @@ fun PetHomeTab(
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Floating Pet Overlay", fontWeight = FontWeight.Bold)
                     Text(
-                        "අනෙක් apps උඩ මෝචි පාවෙමින් සිටී",
+                        "Tap: greet • 3x Tap: pet • Shake: dizzy • Hold: care menu",
                         style = MaterialTheme.typography.bodySmall,
+                        color = MochiColors.TextMuted,
                     )
                 }
                 Switch(checked = overlayActive, onCheckedChange = onToggleOverlay)
             }
+        }
+
+        // 2x3 Care & Action Studio
+        Text(
+            "Care & Action Studio",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.align(Alignment.Start),
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FilledTonalButton(
+                onClick = { previewAction = onActivityTrigger(ActivityTrigger.FEED) },
+                modifier = Modifier.weight(1f),
+            ) { Text("🍙 Feed") }
+
+            FilledTonalButton(
+                onClick = { previewAction = onActivityTrigger(ActivityTrigger.PLAY) },
+                modifier = Modifier.weight(1f),
+            ) { Text("🎾 Play") }
+
+            FilledTonalButton(
+                onClick = { previewAction = onActivityTrigger(ActivityTrigger.WORK) },
+                modifier = Modifier.weight(1f),
+            ) { Text("💻 Work") }
         }
 
         Row(
@@ -416,28 +553,19 @@ fun PetHomeTab(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             FilledTonalButton(
-                onClick = {
-                    previewAction = PetAction.WAVE
-                    onQuickAction(PetAction.WAVE, "happy", "හෙලෝ! ฅ^•ﻌ•^ฅ")
-                },
+                onClick = { previewAction = onActivityTrigger(ActivityTrigger.CELEBRATE) },
                 modifier = Modifier.weight(1f),
-            ) { Text("👋 Wave") }
+            ) { Text("🎉 Party") }
 
             FilledTonalButton(
-                onClick = {
-                    previewAction = PetAction.JUMP
-                    onQuickAction(PetAction.JUMP, "excited", "Yay! ✨")
-                },
+                onClick = { previewAction = onActivityTrigger(ActivityTrigger.SLEEP) },
                 modifier = Modifier.weight(1f),
-            ) { Text("🐾 Jump") }
+            ) { Text("💤 Rest") }
 
             FilledTonalButton(
-                onClick = {
-                    previewAction = PetAction.RUNNING
-                    onQuickAction(PetAction.RUNNING, "working", "වැඩ කරමු! 💻")
-                },
+                onClick = { previewAction = onActivityTrigger(ActivityTrigger.SHAKE_DIZZY) },
                 modifier = Modifier.weight(1f),
-            ) { Text("💻 Work") }
+            ) { Text("😵 Dizzy") }
         }
     }
 }
@@ -481,7 +609,7 @@ fun ChatTab(
                     ) {
                         Text(
                             text = msg.content,
-                            color = if (isUser) Color.White else Color(0xFF493642),
+                            color = if (isUser) Color.White else MochiColors.TextPrimary,
                             modifier = Modifier.padding(12.dp),
                         )
                     }
@@ -499,7 +627,7 @@ fun ChatTab(
             OutlinedTextField(
                 value = input,
                 onValueChange = { input = it },
-                placeholder = { Text("මෝචිට පණිවිඩයක් ලියන්න...") },
+                placeholder = { Text("$petName ට පණිවිඩයක් ලියන්න...") },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
             )
@@ -526,6 +654,7 @@ fun PetPacksTab(
     onSelectPack: (PetPackManifest) -> Unit,
     onImportZip: (Uri) -> Unit,
 ) {
+    val context = LocalContext.current
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) onImportZip(uri)
     }
@@ -545,12 +674,30 @@ fun PetPacksTab(
             Text("Import Antigravity Pet v3 (.zip)")
         }
 
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            "Built-in & Custom Companions (${packs.size})",
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+        )
+
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             items(packs, key = { it.id }) { pack ->
                 val isSelected = pack.id == activePetId
+                val accent = remember(pack.themeColor) { parseThemeColor(pack.themeColor) }
+                val thumb = remember(pack.id) {
+                    SpriteSheetRenderer.loadPreviewThumbnail(context, pack.id)
+                }
+
                 Card(
                     onClick = { onSelectPack(pack) },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(
+                            width = if (isSelected) 2.dp else 1.dp,
+                            color = if (isSelected) accent else MochiColors.Blossom.copy(alpha = 0.4f),
+                            shape = RoundedCornerShape(14.dp),
+                        ),
+                    shape = RoundedCornerShape(14.dp),
                     colors = CardDefaults.cardColors(
                         containerColor = if (isSelected) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.surface,
                     ),
@@ -558,16 +705,58 @@ fun PetPacksTab(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(16.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .size(60.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(accent.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (thumb != null) {
+                                Image(
+                                    bitmap = thumb.asImageBitmap(),
+                                    contentDescription = pack.displayName,
+                                    modifier = Modifier.size(54.dp),
+                                )
+                            } else {
+                                Icon(Icons.Default.Pets, contentDescription = null, tint = accent)
+                            }
+                        }
+
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(pack.displayName, fontWeight = FontWeight.Bold)
-                            Text(pack.description.ifBlank { pack.id }, style = MaterialTheme.typography.bodySmall)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(accent),
+                                )
+                                Text(pack.displayName, fontWeight = FontWeight.Bold)
+                            }
+                            Text(
+                                pack.description.ifBlank { pack.id },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MochiColors.TextMuted,
+                            )
+                            Text(
+                                "Species: ${pack.species} • Speed: ${pack.walkSpeed}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MochiColors.TextMuted,
+                            )
                         }
                         if (isSelected) {
-                            Icon(Icons.Default.CheckCircle, contentDescription = "Active", tint = MaterialTheme.colorScheme.primary)
+                            Icon(
+                                Icons.Default.CheckCircle,
+                                contentDescription = "Active",
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
                         }
                     }
                 }
@@ -582,12 +771,16 @@ fun SettingsTab(
     memories: List<PetMemory>,
     onSave: (AppSettings) -> Unit,
 ) {
+    val context = LocalContext.current
     var syncUrl by remember(settings) { mutableStateOf(settings.syncServerUrl) }
     var syncToken by remember(settings) { mutableStateOf(settings.syncToken) }
     var ollamaUrl by remember(settings) { mutableStateOf(settings.ollamaUrl) }
     var autoWalk by remember(settings) { mutableStateOf(settings.autoWalk) }
     var showBubbles by remember(settings) { mutableStateOf(settings.showBubbles) }
+    var deviceEvents by remember(settings) { mutableStateOf(settings.deviceEventReactions) }
+    var appAware by remember(settings) { mutableStateOf(settings.appAwareReactions) }
     var scale by remember(settings) { mutableFloatStateOf(settings.overlayScale) }
+    var usageGranted by remember { mutableStateOf(AppUsageMonitor.hasUsageAccess(context)) }
 
     Column(
         modifier = Modifier
@@ -596,6 +789,69 @@ fun SettingsTab(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
+        Text("Activity & Device Reactions", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Device Event Reactions", fontWeight = FontWeight.Medium)
+                Text(
+                    "Charger, Low Battery, Screen Unlock, Music & Wi-Fi",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MochiColors.TextMuted,
+                )
+            }
+            Switch(checked = deviceEvents, onCheckedChange = { deviceEvents = it })
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text("App-Aware Reactions (Optional)", fontWeight = FontWeight.Medium)
+                Text(
+                    "Coding, Music/Video, Chat & Game apps වලට අනුව react වේ",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MochiColors.TextMuted,
+                )
+            }
+            Switch(
+                checked = appAware,
+                onCheckedChange = { enabled ->
+                    usageGranted = AppUsageMonitor.hasUsageAccess(context)
+                    appAware = enabled
+                },
+            )
+        }
+
+        if (appAware) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (usageGranted) "Usage Access: ලබා දී ඇත ✅" else "Usage Access අවසරය අවශ්‍යයි",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (usageGranted) MochiColors.Success else MochiColors.Warning,
+                )
+                FilledTonalButton(
+                    onClick = {
+                        AppUsageMonitor.openUsageAccessSettings(context)
+                        usageGranted = AppUsageMonitor.hasUsageAccess(context)
+                    },
+                ) {
+                    Text(if (usageGranted) "Refresh" else "Grant Access")
+                }
+            }
+        }
+
+        HorizontalDivider()
         Text("Cloudflare Sync & Hybrid AI", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
         OutlinedTextField(
             value = syncUrl,
@@ -650,6 +906,8 @@ fun SettingsTab(
                         overlayScale = scale,
                         autoWalk = autoWalk,
                         showBubbles = showBubbles,
+                        deviceEventReactions = deviceEvents,
+                        appAwareReactions = appAware,
                     ),
                 )
             },
@@ -660,7 +918,7 @@ fun SettingsTab(
 
         if (memories.isNotEmpty()) {
             HorizontalDivider()
-            Text("Mochi's Memories (${memories.size})", fontWeight = FontWeight.Bold)
+            Text("Memories (${memories.size})", fontWeight = FontWeight.Bold)
             memories.forEach { mem ->
                 Text("• ${mem.fact}", style = MaterialTheme.typography.bodySmall)
             }

@@ -4,6 +4,7 @@ import com.mochipet.model.AiMode
 import com.mochipet.model.AppSettings
 import com.mochipet.model.ChatMessage
 import com.mochipet.model.PetMemory
+import com.mochipet.model.PetPackManifest
 import com.mochipet.model.PetState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -43,6 +44,7 @@ class HybridAiEngine(
         petName: String,
         settings: AppSettings,
         deviceId: String,
+        pack: PetPackManifest? = null,
     ): ChatTurnResult = withContext(Dispatchers.IO) {
         // 1. Try Cloud Backend (Gemini + D1 Sync)
         if (settings.aiMode in listOf(AiMode.HYBRID, AiMode.CLOUD_ONLY) &&
@@ -57,12 +59,12 @@ class HybridAiEngine(
         if (settings.aiMode in listOf(AiMode.HYBRID, AiMode.OLLAMA_ONLY) &&
             settings.ollamaUrl.isNotBlank()
         ) {
-            val ollama = callOllama(userText, petName, settings)
+            val ollama = callOllama(userText, petName, settings, pack)
             if (ollama != null) return@withContext ollama
         }
 
         // 3. Offline Sinhala/English Fallback
-        val local = LocalPersonality.reply(userText, petName)
+        val local = LocalPersonality.reply(userText, petName, pack)
         ChatTurnResult(
             assistantMessage = ChatMessage(
                 id = UUID.randomUUID().toString(),
@@ -243,7 +245,9 @@ class HybridAiEngine(
         userText: String,
         petName: String,
         settings: AppSettings,
+        pack: PetPackManifest? = null,
     ): ChatTurnResult? {
+        val roleDesc = pack?.personality?.role ?: "cheerful anime companion"
         val payload = JSONObject().apply {
             put("model", settings.ollamaModel)
             put("stream", false)
@@ -255,7 +259,7 @@ class HybridAiEngine(
                             put("role", "system")
                             put(
                                 "content",
-                                "You are $petName, a cheerful anime cat on the user's Android phone and Linux desktop. Reply concisely in the user's language (Sinhala or English).",
+                                "You are $petName, a $roleDesc on the user's Android phone and Linux desktop. Reply concisely in the user's language (Sinhala or English).",
                             )
                         },
                     )

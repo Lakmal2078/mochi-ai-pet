@@ -13,6 +13,7 @@ import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -21,12 +22,16 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.core.app.NotificationCompat
 import com.mochipet.MainActivity
 import com.mochipet.MiniChatActivity
 import com.mochipet.ai.HybridAiEngine
 import com.mochipet.data.PetStore
+import com.mochipet.model.ActivityTrigger
 import com.mochipet.model.PetAction
+import com.mochipet.model.PetPackManifest
 import com.mochipet.sprite.SpriteSheetMath
 import com.mochipet.sprite.SpriteSheetRenderer
 import kotlinx.coroutines.CoroutineScope
@@ -36,6 +41,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.util.Calendar
 import kotlin.math.abs
 
 object OverlayBoundsMath {
@@ -61,8 +67,14 @@ class PetOverlayService : Service() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var overlayView: FloatingPetView? = null
     private var layoutParams: WindowManager.LayoutParams? = null
+    private var quickMenuView: View? = null
     private val handler = Handler(Looper.getMainLooper())
     private var isRunningLoop = false
+
+    private var deviceEventObserver: DeviceEventObserver? = null
+    private val cooldownGate = ReactionCooldownGate()
+    private var reactionSeed = 0
+    private var lastObservedCategory: AppCategory = AppCategory.OTHER
 
     private val tickRunnable = object : Runnable {
         override fun run() {
@@ -81,7 +93,69 @@ class PetOverlayService : Service() {
         attachOverlay()
         isRunningLoop = true
         handler.post(tickRunnable)
+        configureActivityObservers()
         startPeriodicSyncLoop()
+        startActivityPollingLoop()
+    }
+
+    private fun configureActivityObservers() {
+        val settings = petStore.loadSettings()
+        if (settings.deviceEventReactions) {
+            if (deviceEventObserver == null) {
+                deviceEventObserver = DeviceEventObserver(this) { trigger ->
+                    val cooldown = when (trigger) {
+                        ActivityTrigger.MUSIC_PLAYING -> 120_000L
+                        ActivityTrigger.SCREEN_UNLOCK -> 30_000L
+                        ActivityTrigger.NETWORK_OFFLINE, ActivityTrigger.NETWORK_ONLINE -> 20_000L
+                        else -> 5_000L
+                    }
+                    if (cooldownGate.shouldFire(trigger, cooldown, System.currentTimeMillis())) {
+                        handler.post { dispatchTrigger(trigger) }
+                    }
+                }
+            }
+            deviceEventObserver?.start()
+        } else {
+            deviceEventObserver?.stop()
+        }
+    }
+
+    private fun startActivityPollingLoop() {
+        serviceScope.launch {
+            var pollStep = 0
+            while (isActive) {
+                delay(6_000L)
+                pollStep++
+                val settings = petStore.loadSettings()
+                val now = System.currentTimeMillis()
+
+                // Periodic music playback detection (every ~18s)
+                if (settings.deviceEventReactions && pollStep % 3 == 0) {
+                    val isMusic = deviceEventObserver?.checkMusicPlaying() == true
+                    if (isMusic && cooldownGate.shouldFire(ActivityTrigger.MUSIC_PLAYING, 180_000L, now)) {
+                        handler.post { dispatchTrigger(ActivityTrigger.MUSIC_PLAYING) }
+                    }
+                }
+
+                // Opt-in foreground app awareness
+                if (settings.appAwareReactions && AppUsageMonitor.hasUsageAccess(this@PetOverlayService)) {
+                    val fg = AppUsageMonitor.detectForegroundApp(this@PetOverlayService)
+                    if (fg != null) {
+                        val (pkg, isGame) = fg
+                        val category = ActivityMapper.classifyPackage(pkg, isGame)
+                        if (category != AppCategory.OTHER && category != lastObservedCategory) {
+                            lastObservedCategory = category
+                            val trigger = ActivityMapper.triggerForAppCategory(category)
+                            if (trigger != null && cooldownGate.shouldFire(trigger, 90_000L, now)) {
+                                handler.post { dispatchTrigger(trigger) }
+                            }
+                        } else if (category == AppCategory.OTHER) {
+                            lastObservedCategory = AppCategory.OTHER
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private fun startPeriodicSyncLoop() {
@@ -102,7 +176,8 @@ class PetOverlayService : Service() {
                             val newest = snap.messages.lastOrNull { it.role == "assistant" }
                             if (newest != null) {
                                 handler.post {
-                                    overlayView?.triggerReaction(PetAction.WAVE, newest.content)
+                                    val action = SpriteSheetMath.actionForMood(newest.moodTag ?: "happy")
+                                    overlayView?.triggerReaction(action, newest.content, durationTicks = 20)
                                 }
                             }
                         }
@@ -115,6 +190,24 @@ class PetOverlayService : Service() {
         }
     }
 
+    private fun dispatchTrigger(trigger: ActivityTrigger) {
+        val state = petStore.loadState()
+        val pack = petStore.getPetPack(state.activePetId)
+        val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val outcome = ActivityMapper.reactionFor(trigger, pack, seed = reactionSeed++, hourOfDay = hour)
+
+        if (outcome.energyDelta != 0 || outcome.affectionDelta != 0 || outcome.mood != state.mood) {
+            val updated = state.copy(
+                mood = outcome.mood,
+                energy = (state.energy + outcome.energyDelta).coerceIn(5, 100),
+                affection = (state.affection + outcome.affectionDelta).coerceIn(0, 100),
+                updatedAt = System.currentTimeMillis(),
+            )
+            petStore.saveState(updated)
+        }
+        overlayView?.triggerReaction(outcome.action, outcome.bubble, outcome.durationTicks)
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
@@ -122,14 +215,22 @@ class PetOverlayService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_RELOAD -> {
+                dismissQuickMenu()
                 applyOverlaySizeAndBounds()
                 overlayView?.reloadPet()
+                configureActivityObservers()
+                updateNotification()
             }
             ACTION_REACT -> {
                 val bubble = intent.getStringExtra(EXTRA_BUBBLE)
                 val actionName = intent.getStringExtra(EXTRA_PET_ACTION)
                 val action = runCatching { PetAction.valueOf(actionName ?: "") }.getOrNull()
-                overlayView?.triggerReaction(action ?: PetAction.WAVE, bubble)
+                overlayView?.triggerReaction(action ?: PetAction.WAVE, bubble, durationTicks = 20)
+            }
+            ACTION_TRIGGER -> {
+                val triggerName = intent.getStringExtra(EXTRA_ACTIVITY_TRIGGER)
+                val trigger = runCatching { ActivityTrigger.valueOf(triggerName ?: "") }.getOrNull()
+                if (trigger != null) dispatchTrigger(trigger)
             }
         }
         return START_STICKY
@@ -138,6 +239,9 @@ class PetOverlayService : Service() {
     override fun onDestroy() {
         isRunningLoop = false
         handler.removeCallbacks(tickRunnable)
+        deviceEventObserver?.stop()
+        deviceEventObserver = null
+        dismissQuickMenu()
         serviceScope.cancel()
         overlayView?.let { view ->
             runCatching { windowManager.removeView(view) }
@@ -154,7 +258,7 @@ class PetOverlayService : Service() {
         val settings = petStore.loadSettings()
         val density = resources.displayMetrics.density
         val sizePx = (140 * density * settings.overlayScale.coerceIn(0.6f, 2.0f)).toInt()
-        val bubbleExtra = (44 * density).toInt()
+        val bubbleExtra = (46 * density).toInt()
         return Pair(sizePx, sizePx + bubbleExtra)
     }
 
@@ -213,16 +317,148 @@ class PetOverlayService : Service() {
                 hitHorizontalEdge
             },
             onDoubleTap = {
-                val miniChatIntent = Intent(this, MiniChatActivity::class.java).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                }
-                startActivity(miniChatIntent)
+                dismissQuickMenu()
+                openMiniChat()
+            },
+            onLongPress = {
+                dispatchTrigger(ActivityTrigger.LONG_PRESS)
+                showQuickCareMenu()
+            },
+            onGestureTrigger = { trigger ->
+                dispatchTrigger(trigger)
             },
         )
 
         layoutParams = params
         overlayView = view
         windowManager.addView(view, params)
+    }
+
+    private fun openMiniChat() {
+        val miniChatIntent = Intent(this, MiniChatActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        }
+        startActivity(miniChatIntent)
+    }
+
+    private fun cycleToNextPet() {
+        val packs = petStore.listPetPacks()
+        if (packs.size <= 1) return
+        val state = petStore.loadState()
+        val idx = packs.indexOfFirst { it.id == state.activePetId }
+        val next = packs[(idx + 1) % packs.size]
+        petStore.saveState(
+            state.copy(
+                activePetId = next.id,
+                petName = next.shortName,
+                mood = "happy",
+                updatedAt = System.currentTimeMillis(),
+            ),
+        )
+        overlayView?.reloadPet()
+        overlayView?.triggerReaction(PetAction.WAVE, "හෙලෝ! මම ${next.shortName}! ✨", durationTicks = 22)
+        updateNotification()
+    }
+
+    private fun showQuickCareMenu() {
+        dismissQuickMenu()
+        val anchor = layoutParams ?: return
+        val density = resources.displayMetrics.density
+        val activePack = petStore.getPetPack(petStore.loadState().activePetId)
+        val borderColor = runCatching { Color.parseColor(activePack.themeColor) }
+            .getOrDefault(Color.parseColor("#F2B8C1"))
+
+        val strip = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            val padH = (8 * density).toInt()
+            val padV = (6 * density).toInt()
+            setPadding(padH, padV, padH, padV)
+            background = GradientDrawable().apply {
+                setColor(Color.argb(246, 255, 250, 247))
+                cornerRadius = 24f * density
+                setStroke((2 * density).toInt(), borderColor)
+            }
+        }
+
+        val items = listOf(
+            "🍙" to { dispatchTrigger(ActivityTrigger.FEED) },
+            "🎾" to { dispatchTrigger(ActivityTrigger.PLAY) },
+            "💻" to { dispatchTrigger(ActivityTrigger.WORK) },
+            "💤" to { dispatchTrigger(ActivityTrigger.SLEEP) },
+            "🐾" to { cycleToNextPet() },
+            "💬" to { openMiniChat() },
+            "✕" to { /* dismiss only */ },
+        )
+
+        items.forEach { (label, action) ->
+            val btn = TextView(this).apply {
+                text = label
+                textSize = 18f
+                setTextColor(Color.parseColor("#493642"))
+                val p = (7 * density).toInt()
+                setPadding(p, (4 * density).toInt(), p, (4 * density).toInt())
+                setOnClickListener {
+                    dismissQuickMenu()
+                    action()
+                }
+            }
+            strip.addView(btn)
+        }
+
+        val dm = resources.displayMetrics
+        val menuW = WindowManager.LayoutParams.WRAP_CONTENT
+        val menuH = WindowManager.LayoutParams.WRAP_CONTENT
+        val approxWidth = (280 * density).toInt()
+        val approxHeight = (54 * density).toInt()
+        val targetX = (anchor.x + (anchor.width - approxWidth) / 2).coerceIn(12, (dm.widthPixels - approxWidth - 12).coerceAtLeast(12))
+        val targetY = (anchor.y - approxHeight - (8 * density).toInt()).let { above ->
+            if (above < 60) anchor.y + anchor.height + (8 * density).toInt() else above
+        }.coerceIn(40, (dm.heightPixels - approxHeight - 40).coerceAtLeast(40))
+
+        val menuParams = WindowManager.LayoutParams(
+            menuW,
+            menuH,
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            } else {
+                @Suppress("DEPRECATION")
+                WindowManager.LayoutParams.TYPE_PHONE
+            },
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = targetX
+            y = targetY
+        }
+
+        strip.setOnTouchListener { _, ev ->
+            if (ev.action == MotionEvent.ACTION_OUTSIDE) {
+                dismissQuickMenu()
+                true
+            } else {
+                false
+            }
+        }
+
+        quickMenuView = strip
+        runCatching { windowManager.addView(strip, menuParams) }
+        handler.postDelayed({ dismissQuickMenu() }, 6_000L)
+    }
+
+    private fun dismissQuickMenu() {
+        quickMenuView?.let { v ->
+            runCatching { windowManager.removeView(v) }
+        }
+        quickMenuView = null
+    }
+
+    private fun updateNotification() {
+        runCatching {
+            val nm = getSystemService(NotificationManager::class.java)
+            nm.notify(NOTIFICATION_ID, buildNotification())
+        }
     }
 
     private fun buildNotification(): Notification {
@@ -235,6 +471,7 @@ class PetOverlayService : Service() {
             getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         }
 
+        val state = petStore.loadState()
         val openPending = PendingIntent.getActivity(
             this,
             0,
@@ -249,8 +486,8 @@ class PetOverlayService : Service() {
         )
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Mochi AI Pet ක්‍රියාත්මකයි 🐾")
-            .setContentText("තිරය මත මෝචි පාවෙමින් සිටී • Chat කිරීමට double-tap කරන්න")
+            .setContentTitle("${state.petName} AI Pet ක්‍රියාත්මකයි 🐾")
+            .setContentText("තිරය මත පාවෙමින් සිටී • Chat: double-tap • Care: long-press")
             .setSmallIcon(android.R.drawable.star_on)
             .setContentIntent(openPending)
             .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", stopPending)
@@ -264,8 +501,10 @@ class PetOverlayService : Service() {
         const val ACTION_STOP = "com.mochipet.ACTION_STOP"
         const val ACTION_RELOAD = "com.mochipet.ACTION_RELOAD"
         const val ACTION_REACT = "com.mochipet.ACTION_REACT"
+        const val ACTION_TRIGGER = "com.mochipet.ACTION_TRIGGER"
         const val EXTRA_BUBBLE = "extra_bubble"
         const val EXTRA_PET_ACTION = "extra_pet_action"
+        const val EXTRA_ACTIVITY_TRIGGER = "extra_activity_trigger"
 
         @Volatile
         var isServiceRunning: Boolean = false
@@ -277,9 +516,12 @@ private class FloatingPetView(
     private val petStore: PetStore,
     private val onMove: (Int, Int) -> Boolean,
     private val onDoubleTap: () -> Unit,
+    private val onLongPress: () -> Unit,
+    private val onGestureTrigger: (ActivityTrigger) -> Unit,
 ) : View(context) {
 
     private var renderer: SpriteSheetRenderer? = null
+    private var activePack: PetPackManifest = petStore.getPetPack(petStore.loadState().activePetId)
     private var currentAction: PetAction = PetAction.IDLE
     private var frameIndex = 0
     private var reactionTicks = 0
@@ -288,23 +530,42 @@ private class FloatingPetView(
     private var walkDir = 1
     private var tickCounter = 0
 
+    // 16-way look direction overlay state
+    private var lookTicks = 0
+    private var lookDx = 1f
+    private var lookDy = 0f
+
+    // Gesture state
     private var lastTouchX = 0f
     private var lastTouchY = 0f
     private var downRawX = 0f
     private var downRawY = 0f
     private var lastTapTime = 0L
+    private var isDragging = false
+    private var longPressTriggered = false
+    private var dragBubbleShown = false
+
+    private val shakeDetector = ShakeDetector()
+    private val tapComboDetector = TapComboDetector()
+    private val gestureHandler = Handler(Looper.getMainLooper())
+    private val longPressRunnable = Runnable {
+        if (!isDragging) {
+            longPressTriggered = true
+            onLongPress()
+        }
+    }
 
     private val bubbleBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(238, 255, 250, 247)
+        color = Color.argb(242, 255, 250, 247)
     }
     private val bubbleBorderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#F2B8C1")
         style = Paint.Style.STROKE
-        strokeWidth = 3f
+        strokeWidth = 3.5f
     }
     private val bubbleTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#493642")
-        textSize = 12f * resources.displayMetrics.density
+        textSize = 11.5f * resources.displayMetrics.density
         textAlign = Paint.Align.CENTER
     }
     private val dstRect = Rect()
@@ -316,19 +577,30 @@ private class FloatingPetView(
     fun reloadPet() {
         renderer?.recycle()
         val state = petStore.loadState()
-        renderer = SpriteSheetRenderer.loadForPet(context, state.activePetId)
+        activePack = petStore.getPetPack(state.activePetId)
+        renderer = SpriteSheetRenderer.loadForPet(context, activePack.id)
+        bubbleBorderPaint.color = runCatching { Color.parseColor(activePack.themeColor) }
+            .getOrDefault(Color.parseColor("#F2B8C1"))
         currentAction = SpriteSheetMath.actionForMood(state.mood)
         invalidate()
     }
 
-    fun triggerReaction(action: PetAction, bubble: String?) {
+    fun triggerReaction(action: PetAction, bubble: String?, durationTicks: Int = 18) {
         currentAction = action
         frameIndex = 0
-        reactionTicks = 14
+        reactionTicks = durationTicks.coerceAtLeast(8)
+        lookTicks = 0
         if (!bubble.isNullOrBlank() && petStore.loadSettings().showBubbles) {
-            bubbleText = bubble.take(42)
-            bubbleTicks = 28
+            bubbleText = bubble.take(44)
+            bubbleTicks = (durationTicks + 14).coerceAtLeast(28)
         }
+        invalidate()
+    }
+
+    fun lookToward(dx: Float, dy: Float, ticks: Int = 12) {
+        lookDx = dx
+        lookDy = dy
+        lookTicks = ticks
         invalidate()
     }
 
@@ -341,24 +613,36 @@ private class FloatingPetView(
             if (bubbleTicks == 0) bubbleText = null
         }
 
+        if (lookTicks > 0) {
+            lookTicks--
+        }
+
+        if (isDragging) {
+            currentAction = PetAction.JUMP
+            invalidate()
+            return
+        }
+
         if (reactionTicks > 0) {
             reactionTicks--
             if (reactionTicks == 0) {
                 currentAction = PetAction.IDLE
             }
         } else if (petStore.loadSettings().autoWalk) {
-            // Gentle periodic roaming with edge bounce
-            val cycle = tickCounter % 90
-            if (cycle in 60..84) {
+            val cycle = tickCounter % 110
+            if (cycle in 65..92) {
                 currentAction = if (walkDir > 0) PetAction.WALK_RIGHT else PetAction.WALK_LEFT
-                val hitEdge = onMove(walkDir * 4, 0)
+                val step = activePack.walkSpeed.coerceIn(2, 9)
+                val hitEdge = onMove(walkDir * step, 0)
                 if (hitEdge) {
                     walkDir = -walkDir
                     currentAction = if (walkDir > 0) PetAction.WALK_RIGHT else PetAction.WALK_LEFT
                 }
-            } else if (cycle == 85) {
+            } else if (cycle == 93) {
                 walkDir = -walkDir
                 currentAction = PetAction.IDLE
+                // Brief curious glance using rows 9-10 when pausing walk
+                lookToward(walkDir.toFloat(), -0.35f, ticks = 10)
             }
         }
         invalidate()
@@ -367,7 +651,7 @@ private class FloatingPetView(
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val r = renderer ?: return
-        val topOffset = (40 * resources.displayMetrics.density).toInt()
+        val topOffset = (42 * resources.displayMetrics.density).toInt()
 
         bubbleText?.let { text ->
             val rect = RectF(6f, 4f, width - 6f, topOffset - 4f)
@@ -377,46 +661,81 @@ private class FloatingPetView(
             canvas.drawText(text, rect.centerX(), textY, bubbleTextPaint)
         }
 
-        val src = r.getSourceRect(currentAction, frameIndex)
+        val src = if (lookTicks > 0 && reactionTicks == 0 && !isDragging) {
+            r.getLookSourceRect(lookDx, lookDy)
+        } else {
+            r.getSourceRect(currentAction, frameIndex)
+        }
         dstRect.set(0, topOffset, width, height)
         canvas.drawBitmap(r.rawBitmap(), src, dstRect, null)
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        val now = System.currentTimeMillis()
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 lastTouchX = event.rawX
                 lastTouchY = event.rawY
                 downRawX = event.rawX
                 downRawY = event.rawY
+                isDragging = false
+                longPressTriggered = false
+                dragBubbleShown = false
+                shakeDetector.reset()
+                // Brief eye-track toward touch point inside pet bounds
+                lookToward(event.x - width / 2f, event.y - height / 2f, ticks = 8)
+                gestureHandler.removeCallbacks(longPressRunnable)
+                gestureHandler.postDelayed(longPressRunnable, 520L)
                 return true
             }
+
             MotionEvent.ACTION_MOVE -> {
                 val dx = (event.rawX - lastTouchX).toInt()
                 val dy = (event.rawY - lastTouchY).toInt()
+                val totalMoved = abs(event.rawX - downRawX) + abs(event.rawY - downRawY)
+                if (totalMoved > 18f) {
+                    gestureHandler.removeCallbacks(longPressRunnable)
+                    if (!isDragging) {
+                        isDragging = true
+                        if (!dragBubbleShown) {
+                            dragBubbleShown = true
+                            onGestureTrigger(ActivityTrigger.DRAG)
+                        }
+                    }
+                }
                 if (abs(dx) > 1 || abs(dy) > 1) {
                     onMove(dx, dy)
                     lastTouchX = event.rawX
                     lastTouchY = event.rawY
+                    if (isDragging && shakeDetector.recordDelta(dx.toFloat(), now)) {
+                        isDragging = false
+                        onGestureTrigger(ActivityTrigger.SHAKE_DIZZY)
+                    }
                 }
                 return true
             }
-            MotionEvent.ACTION_UP -> {
-                val moved = abs(event.rawX - downRawX) + abs(event.rawY - downRawY)
-                if (moved < 18f) {
-                    val now = System.currentTimeMillis()
-                    if (now - lastTapTime < 350L) {
-                        onDoubleTap()
-                    } else {
-                        val greetings = listOf(
-                            "Mrrp! ฅ^•ﻌ•^ฅ",
-                            "Nyaa~ හෙලෝ! ✨",
-                            "Purrr~ 💖",
-                            "කොහොමද ඔයාට? 🐾",
-                        )
-                        triggerReaction(PetAction.JUMP, greetings[(tickCounter) % greetings.size])
+
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                gestureHandler.removeCallbacks(longPressRunnable)
+                val wasDragging = isDragging
+                isDragging = false
+                shakeDetector.reset()
+
+                if (event.actionMasked == MotionEvent.ACTION_UP && !wasDragging && !longPressTriggered) {
+                    val moved = abs(event.rawX - downRawX) + abs(event.rawY - downRawY)
+                    if (moved < 18f) {
+                        if (tapComboDetector.recordTap(now)) {
+                            onGestureTrigger(ActivityTrigger.PETTING)
+                            lastTapTime = 0L
+                        } else if (now - lastTapTime < 340L) {
+                            tapComboDetector.reset()
+                            lastTapTime = 0L
+                            onDoubleTap()
+                        } else {
+                            onGestureTrigger(ActivityTrigger.TAP)
+                            lastTapTime = now
+                        }
                     }
-                    lastTapTime = now
                 }
                 return true
             }
@@ -425,6 +744,7 @@ private class FloatingPetView(
     }
 
     fun release() {
+        gestureHandler.removeCallbacks(longPressRunnable)
         renderer?.recycle()
         renderer = null
     }

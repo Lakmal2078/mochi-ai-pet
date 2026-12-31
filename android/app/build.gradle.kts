@@ -33,6 +33,23 @@ android {
     buildFeatures {
         compose = true
     }
+
+    sourceSets {
+        getByName("main") {
+            assets.srcDir(layout.buildDirectory.dir("generated/sharedAssets"))
+        }
+    }
+}
+
+val syncSharedPetsToAssets by tasks.registering(Sync::class) {
+    from(rootProject.file("../shared/pets")) {
+        include("*/pet.json", "*/spritesheet.png")
+    }
+    into(layout.buildDirectory.dir("generated/sharedAssets/pets"))
+}
+
+tasks.named("preBuild") {
+    dependsOn(syncSharedPetsToAssets)
 }
 
 kotlin {

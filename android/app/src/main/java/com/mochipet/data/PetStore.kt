@@ -7,6 +7,7 @@ import com.mochipet.model.AppSettings
 import com.mochipet.model.ChatMessage
 import com.mochipet.model.PetMemory
 import com.mochipet.model.PetPackManifest
+import com.mochipet.model.PetPersonalityProfile
 import com.mochipet.model.PetState
 import org.json.JSONArray
 import org.json.JSONObject
@@ -26,7 +27,6 @@ class PetStore(private val context: Context) {
     }
 
     fun loadSettings(): AppSettings {
-        // Migrate legacy plain-text sync_token to encrypted storage if present
         val legacyPlain = prefs.getString("sync_token", null)
         val encrypted = prefs.getString("sync_token_enc", null)
         val resolvedToken = when {
@@ -50,6 +50,8 @@ class PetStore(private val context: Context) {
             overlayScale = prefs.getFloat("overlay_scale", 1.0f),
             autoWalk = prefs.getBoolean("auto_walk", true),
             showBubbles = prefs.getBoolean("show_bubbles", true),
+            deviceEventReactions = prefs.getBoolean("device_event_reactions", true),
+            appAwareReactions = prefs.getBoolean("app_aware_reactions", false),
         )
     }
 
@@ -66,6 +68,8 @@ class PetStore(private val context: Context) {
             .putFloat("overlay_scale", settings.overlayScale.coerceIn(0.6f, 2.0f))
             .putBoolean("auto_walk", settings.autoWalk)
             .putBoolean("show_bubbles", settings.showBubbles)
+            .putBoolean("device_event_reactions", settings.deviceEventReactions)
+            .putBoolean("app_aware_reactions", settings.appAwareReactions)
             .apply()
     }
 
@@ -162,44 +166,48 @@ class PetStore(private val context: Context) {
     }
 
     fun listPetPacks(): List<PetPackManifest> {
-        val result = mutableListOf<PetPackManifest>()
-        // 1. Built-in Mochi Cat from assets
-        runCatching {
-            val txt = context.assets.open("pets/mochi-cat/pet.json").bufferedReader().use { it.readText() }
-            val j = JSONObject(txt)
-            result.add(
-                PetPackManifest(
-                    id = j.optString("id", "mochi-cat"),
-                    displayName = j.optString("displayName", "Mochi Cat (මෝචි)"),
-                    description = j.optString("description", ""),
-                    themeColor = j.optString("themeColor", "#F2B8C1"),
-                    isBuiltIn = true,
-                ),
-            )
+        val builtIns = mutableListOf<PetPackManifest>()
+        // 1. Dynamically discover all built-in pet packs bundled under assets/pets/
+        val assetDirs = runCatching { context.assets.list("pets")?.toList().orEmpty() }.getOrDefault(emptyList())
+        for (dirName in assetDirs.sorted()) {
+            runCatching {
+                val txt = context.assets.open("pets/$dirName/pet.json").bufferedReader().use { it.readText() }
+                builtIns.add(parseManifest(JSONObject(txt), fallbackId = dirName, isBuiltIn = true))
+            }
         }
+        // Keep mochi-cat first as flagship companion, rest sorted by displayName
+        val sortedBuiltIns = builtIns.sortedWith(
+            compareBy<PetPackManifest> { if (it.id == "mochi-cat") 0 else 1 }
+                .thenBy { it.displayName.lowercase() },
+        )
+
+        val result = sortedBuiltIns.toMutableList()
+
         // 2. Imported custom pet packs in filesDir/pets/
         val petsDir = File(context.filesDir, "pets")
-        petsDir.listFiles()?.filter { it.isDirectory }?.forEach { dir ->
+        petsDir.listFiles()?.filter { it.isDirectory }?.sortedBy { it.name }?.forEach { dir ->
             val manifestFile = File(dir, "pet.json")
             if (manifestFile.exists()) {
                 runCatching {
-                    val j = JSONObject(manifestFile.readText())
-                    val id = j.optString("id", dir.name)
-                    if (result.none { it.id == id }) {
-                        result.add(
-                            PetPackManifest(
-                                id = id,
-                                displayName = j.optString("displayName", id),
-                                description = j.optString("description", ""),
-                                themeColor = j.optString("themeColor", "#F2B8C1"),
-                                isBuiltIn = false,
-                            ),
-                        )
+                    val manifest = parseManifest(
+                        JSONObject(manifestFile.readText()),
+                        fallbackId = dir.name,
+                        isBuiltIn = false,
+                    )
+                    if (result.none { it.id == manifest.id }) {
+                        result.add(manifest)
                     }
                 }
             }
         }
         return result
+    }
+
+    fun getPetPack(petId: String): PetPackManifest {
+        val packs = listPetPacks()
+        return packs.firstOrNull { it.id == petId }
+            ?: packs.firstOrNull()
+            ?: PetPackManifest(id = "mochi-cat", displayName = "Mochi Cat (මෝචි)", shortName = "Mochi", species = "cat")
     }
 
     fun importPetZip(uri: Uri): Result<PetPackManifest> = runCatching {
@@ -236,12 +244,70 @@ class PetStore(private val context: Context) {
         sheetFile.copyTo(File(destDir, "spritesheet.png"), overwrite = true)
         tempDir.deleteRecursively()
 
-        PetPackManifest(
-            id = petId,
-            displayName = j.optString("displayName", petId),
-            description = j.optString("description", ""),
-            themeColor = j.optString("themeColor", "#F2B8C1"),
-            isBuiltIn = false,
-        )
+        parseManifest(j, fallbackId = petId, isBuiltIn = false)
+    }
+
+    companion object {
+        internal fun parseManifest(j: JSONObject, fallbackId: String, isBuiltIn: Boolean): PetPackManifest {
+            val id = j.optString("id").ifBlank { fallbackId }
+            val displayName = j.optString("displayName").ifBlank { id }
+            val shortName = j.optString("shortName").ifBlank {
+                displayName.substringBefore(" (").trim().ifBlank { id }
+            }
+            val species = j.optString("species").ifBlank { "companion" }
+            val description = j.optString("description", "")
+            val themeColor = j.optString("themeColor").ifBlank { "#F2B8C1" }
+            val walkSpeed = j.optInt("walkSpeed", 4).coerceIn(2, 9)
+            val spriteVersion = j.optInt("spriteVersionNumber", 3)
+            val sheetPath = j.optString("spritesheetPath").ifBlank { "spritesheet.png" }
+            val personality = parsePersonality(j.optJSONObject("personality"))
+            return PetPackManifest(
+                id = id,
+                displayName = displayName,
+                shortName = shortName,
+                species = species,
+                description = description,
+                themeColor = themeColor,
+                walkSpeed = walkSpeed,
+                spriteVersionNumber = spriteVersion,
+                spritesheetPath = sheetPath,
+                isBuiltIn = isBuiltIn,
+                personality = personality,
+            )
+        }
+
+        private fun parsePersonality(obj: JSONObject?): PetPersonalityProfile {
+            if (obj == null) return PetPersonalityProfile.DEFAULT
+            val d = PetPersonalityProfile.DEFAULT
+            return PetPersonalityProfile(
+                role = obj.optString("role").ifBlank { d.role },
+                tap = jsonStringList(obj, "tap", d.tap),
+                pet = jsonStringList(obj, "pet", d.pet),
+                drag = jsonStringList(obj, "drag", d.drag),
+                dizzy = jsonStringList(obj, "dizzy", d.dizzy),
+                charging = jsonStringList(obj, "charging", d.charging),
+                unplugged = jsonStringList(obj, "unplugged", d.unplugged),
+                lowBattery = jsonStringList(obj, "lowBattery", d.lowBattery),
+                unlock = jsonStringList(obj, "unlock", d.unlock),
+                music = jsonStringList(obj, "music", d.music),
+                coding = jsonStringList(obj, "coding", d.coding),
+                gaming = jsonStringList(obj, "gaming", d.gaming),
+                chatting = jsonStringList(obj, "chatting", d.chatting),
+                offline = jsonStringList(obj, "offline", d.offline),
+                online = jsonStringList(obj, "online", d.online),
+                feed = jsonStringList(obj, "feed", d.feed),
+                sleep = jsonStringList(obj, "sleep", d.sleep),
+            )
+        }
+
+        private fun jsonStringList(obj: JSONObject, key: String, fallback: List<String>): List<String> {
+            val arr = obj.optJSONArray(key) ?: return fallback
+            val out = mutableListOf<String>()
+            for (i in 0 until arr.length()) {
+                val item = arr.optString(i).trim()
+                if (item.isNotEmpty()) out.add(item)
+            }
+            return if (out.isEmpty()) fallback else out
+        }
     }
 }
