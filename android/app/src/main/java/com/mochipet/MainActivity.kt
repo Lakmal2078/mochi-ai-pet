@@ -54,13 +54,34 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun MochiAppTheme(content: @Composable () -> Unit) {
     val scheme = lightColorScheme(
-        primary = Color(0xFFD96C8A),
-        secondary = Color(0xFF8B6571),
-        background = Color(0xFFFFFAF7),
-        surface = Color(0xFFFFFFFF),
-        surfaceVariant = Color(0xFFFFF0EC),
+        primary = MochiColors.Primary,
+        onPrimary = MochiColors.Surface,
+        secondary = MochiColors.TextMuted,
+        tertiary = MochiColors.Blossom,
+        background = MochiColors.Background,
+        onBackground = MochiColors.TextPrimary,
+        surface = MochiColors.Surface,
+        onSurface = MochiColors.TextPrimary,
+        surfaceVariant = MochiColors.SurfaceSoft,
+        onSurfaceVariant = MochiColors.TextPrimary,
+        error = MochiColors.Error,
     )
     MaterialTheme(colorScheme = scheme, content = content)
+}
+
+object MochiColors {
+    val Primary = Color(0xFFD96C8A)
+    val PrimaryHover = Color(0xFFC25775)
+    val Blossom = Color(0xFFF2B8C1)
+    val Peach = Color(0xFFE8B7A8)
+    val Background = Color(0xFFFFFAF7)
+    val Surface = Color(0xFFFFFFFF)
+    val SurfaceSoft = Color(0xFFFFF0EC)
+    val TextPrimary = Color(0xFF493642)
+    val TextMuted = Color(0xFF8B6571)
+    val Success = Color(0xFF5FA882)
+    val Warning = Color(0xFFE09F5A)
+    val Error = Color(0xFFD65A65)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -176,12 +197,20 @@ fun MochiMainScreen(initialTab: Int = 0) {
                 .padding(padding),
         ) {
             statusBanner?.let { banner ->
+                val bannerColor = when {
+                    banner.contains("දෝෂය") || banner.contains("error", ignoreCase = true) -> MochiColors.Error
+                    banner.contains("offline", ignoreCase = true) || banner.contains("අවසරය") || banner.contains("නතර කළා") -> MochiColors.Warning
+                    banner.contains("සාර්ථක") || banner.contains("සුරකින") || banner.contains("සක්‍රීය") || banner.contains("තෝරා ගත්තා") -> MochiColors.Success
+                    else -> MochiColors.TextPrimary
+                }
                 Surface(
-                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    color = MochiColors.SurfaceSoft,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(
                         text = banner,
+                        color = bannerColor,
+                        fontWeight = FontWeight.Medium,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                         style = MaterialTheme.typography.bodySmall,
                     )

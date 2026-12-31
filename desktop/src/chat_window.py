@@ -20,6 +20,21 @@ from PySide6.QtWidgets import (
 from .config import DesktopSettings, save_settings
 from .sync_client import HybridSyncClient
 
+MOCHI_TOKENS = {
+    "primary": "#D96C8A",
+    "primary_hover": "#C25775",
+    "blossom": "#F2B8C1",
+    "peach": "#E8B7A8",
+    "bg": "#FFFAF7",
+    "surface": "#FFFFFF",
+    "surface_soft": "#FFF0EC",
+    "text_primary": "#493642",
+    "text_muted": "#8B6571",
+    "success": "#5FA882",
+    "warning": "#E09F5A",
+    "error": "#D65A65",
+}
+
 
 class MochiChatSettingsWindow(QDialog):
     """Full Chat & Settings GUI window for the Linux Desktop Pet."""
@@ -147,6 +162,17 @@ class MochiChatSettingsWindow(QDialog):
         sb = self.chat_view.verticalScrollBar()
         sb.setValue(sb.maximum())
 
+    def _set_status(self, text: str, tone: str = "info") -> None:
+        tone_colors = {
+            "info": MOCHI_TOKENS["text_primary"],
+            "success": MOCHI_TOKENS["success"],
+            "warning": MOCHI_TOKENS["warning"],
+            "error": MOCHI_TOKENS["error"],
+        }
+        color = tone_colors.get(tone, MOCHI_TOKENS["text_primary"])
+        self.status_label.setStyleSheet(f"color: {color}; font-weight: 600;")
+        self.status_label.setText(text)
+
     def _on_send(self) -> None:
         text = self.input_box.text().strip()
         if not text:
@@ -154,7 +180,7 @@ class MochiChatSettingsWindow(QDialog):
         self.input_box.clear()
         res = self.sync.chat(text)
         self._refresh_history()
-        self.status_label.setText(f"🐾 {self.settings.pet_name} • Provider: {res.provider}")
+        self._set_status(f"🐾 {self.settings.pet_name} • Provider: {res.provider}", "info")
         self.on_pet_reply(res.reply, "ready" if res.mood == "excited" else "wave")
 
     def _on_sync_now(self) -> None:
@@ -162,9 +188,9 @@ class MochiChatSettingsWindow(QDialog):
         data = self.sync.pull_sync()
         self._refresh_history()
         if data:
-            self.status_label.setText("✨ Cloud Sync සාර්ථකයි!")
+            self._set_status("✨ Cloud Sync සාර්ථකයි!", "success")
         else:
-            self.status_label.setText("🐾 Offline mode (Sync server වින්‍යාස කර නැත)")
+            self._set_status("🐾 Offline mode (Sync server වින්‍යාස කර නැත)", "warning")
 
     def _on_save_settings(self) -> None:
         self.settings.pet_name = self.name_edit.text().strip() or "Mochi"
@@ -176,4 +202,4 @@ class MochiChatSettingsWindow(QDialog):
         self.settings.auto_walk = self.auto_walk_cb.isChecked()
         save_settings(self.settings)
         self.on_settings_changed(self.settings)
-        self.status_label.setText("✅ සැකසුම් සුරකින ලදී!")
+        self._set_status("✅ සැකසුම් සුරකින ලදී!", "success")
