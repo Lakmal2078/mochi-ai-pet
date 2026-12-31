@@ -42,7 +42,8 @@ function createMockDb(): D1Database {
           }
           return { results: [] as T[] };
         },
-        async run() {\n          let changes = 0;
+        async run() {
+          let changes = 0;
           if (query.startsWith("INSERT INTO pet_state")) {
             states.set(String(bound[0]), {
               user_id: String(bound[0]),
@@ -87,6 +88,7 @@ function createMockDb(): D1Database {
                 mood_tag: bound[5] == null ? null : String(bound[5]),
                 created_at: Number(bound[6]),
               });
+              changes = 1;
             }
           } else if (query.startsWith("INSERT INTO pet_memories")) {
             memories.push({
