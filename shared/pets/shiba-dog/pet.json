@@ -3,28 +3,105 @@
   "displayName": "Shiba Dog",
   "shortName": "Shiba",
   "species": "dog",
-  "description": "Loyal, energetic golden Shiba Inu with endless tail wags",
+  "description": "Loyal, energetic golden Shiba Inu with nonstop tail wags and zoomies",
   "spriteVersionNumber": 3,
   "themeColor": "#F59E0B",
-  "walkSpeed": 5,
+  "walkSpeed": 6,
   "spritesheetPath": "spritesheet.png",
+  "voice": {
+    "pitch": 1.14,
+    "speechRate": 1.16,
+    "styleLabel": "Bouncy Puppy Energy",
+    "preferDeepVoice": false
+  },
+  "specialAction": {
+    "label": "Zoomies!",
+    "emoji": "🌀",
+    "action": "RUNNING",
+    "mood": "excited",
+    "energyDelta": -6,
+    "affectionDelta": 6,
+    "happinessDelta": 16,
+    "lines": [
+      "BORK BORK! FULL-SPEED SHIBA ZOOMIES ACROSS THE SCREEN! 🌀🐕",
+      "Arf arf! Catch me if you can — maximum tail wag! 💨💛"
+    ]
+  },
+  "careLabels": {
+    "feed": "🦴 Treat",
+    "play": "🎾 Fetch",
+    "work": "🐕 Guard",
+    "party": "🎉 Bark!",
+    "sleep": "💤 Snooze"
+  },
+  "actions": {
+    "tap": "JUMP",
+    "pet": "JUMP",
+    "feed": "WAVE",
+    "play": "RUNNING",
+    "work": "READY",
+    "celebrate": "JUMP",
+    "sleep": "IDLE"
+  },
   "personality": {
-    "role": "loyal, energetic, cheerful golden Shiba Inu puppy companion",
-    "tap": ["Woof! 🐕✨", "Bork! Wanna play? 🐾", "Tail wagging at max speed! 💛"],
-    "pet": ["Arf arf! So happy right now! 💖🐕", "Good boy mode ON! ✨"],
-    "drag": ["Whoa! Lifting me up! 🐕", "Flying doge incoming! 🚀"],
-    "dizzy": ["Woof... My head is spinning! 😵‍💫", "Spinning way too fast! 🌀"],
-    "charging": ["Power up! Charging full speed! ⚡🐕"],
-    "unplugged": ["Battery ready! Let's go for a run! 🔋"],
-    "lowBattery": ["Whine... Battery is low! Plug me in! 🪫"],
-    "unlock": ["Woof! Welcome back! I missed you! 🐕✨"],
-    "music": ["Let's dance to the beat! 🎵🐕"],
-    "coding": ["Coding away? I'm your trusty watchdog! 💻🐕"],
-    "gaming": ["Game time! Let's win together! 🎮🔥"],
-    "chatting": ["Who are you texting? Tell me too! 💬"],
-    "offline": ["Woof? Looks like no signal! 📡"],
-    "online": ["Back online! Woof! ✨"],
-    "feed": ["Yummy treat! That's delicious! 🦴💖"],
-    "sleep": ["Zzz... Taking a quick puppy nap 💤🐕"]
+    "role": "loyal, super-energetic, enthusiastic golden Shiba Inu puppy companion",
+    "speechStyle": "upbeat, loyal best-friend energy with Woof!, Bork!, Arf!, short punchy hype sentences",
+    "intro": "Woof! Shiba reporting for best-friend duty! 🐕💛",
+    "thinking": "Shiba is sniffing out the best answer... 🦴",
+    "longPress": "Bork! Wanna throw a stick or grab a treat? 🦴",
+    "morning": "Woof! Rise and shine, bestie!",
+    "afternoon": "Bork! Afternoon adventure time!",
+    "evening": "Arf! Evening walk vibes!",
+    "lateNight": "Watchdog Shiba staying up with you!",
+    "napping": [
+      "Flopping paws-up for a golden puppy snooze... 💤🐕",
+      "Twitching paws — dreaming of chasing tennis balls! 🎾💤"
+    ],
+    "hungry": [
+      "Bork bork! That treat jar isn't gonna open itself! 🦴",
+      "Sniff sniff... Shiba smells snacks! Feed me! 🍖"
+    ],
+    "sulking": [
+      "Hmph! Doing a dramatic Shiba side-eye until I get belly rubs! 😤🐕"
+    ],
+    "attention": [
+      "Woof! Tail is wagging waiting for you — double-tap to chat! 🐕💛",
+      "Hey bestie! Don't forget your loyal Shiba buddy! 🎾"
+    ],
+    "celebrating": [
+      "ARF ARF! Spin-around victory zoomies! 🏆🐕",
+      "10/10 goodest boy celebration time! 🎉💛"
+    ],
+    "curious": [
+      "Perked ears! What adventure are we chasing next, boss? 🐕"
+    ],
+    "offlineReplies": {
+      "greeting": "WOOF! Hey bestie! My tail is wagging at 100 mph seeing you! 🐕💛",
+      "sad": "Arf... Shiba puts his chin right on your knee. You're never alone, I've got your back! 💖🐕",
+      "sleep": "Yawn~ Good boy nap time! Let's rest up for tomorrow's zoomies! 💤🐕",
+      "work": "Bork! Watchdog mode active — crush that code and I'll guard your bugs! 💻🐕",
+      "music": "WOOHOO! Puppies love a good beat — dancing paws! 🎵🐕",
+      "game": "GAME ON! Throw the controller, let's fetch that victory! 🎮🔥",
+      "food": "TREATS?! DID SOMEONE SAY TREATS?! BEST DAY EVER! 🦴💖",
+      "name": "I'm Shiba, your loyal golden pup with unstoppable tail wags! 🐕✨",
+      "love": "Arf arf arf! Belly rubs and big puppy hugs for you! 💖🐕",
+      "default": "Bork! Tell me more, bestie — Shiba is all ears and tail wags! 🐕✨"
+    },
+    "tap": ["Woof! 🐕✨", "Bork! Throw the ball! 🎾", "Tail wagging at max RPM! 💛"],
+    "pet": ["Arf arf! Belly rub heaven! 💖🐕", "Good boy mode 1000%! ✨"],
+    "drag": ["Whoa! Flying doge incoming! 🐕🚀", "Airlifting the Shiba! 💨"],
+    "dizzy": ["Woof... Too many spins, even for zoomies! 😵‍💫", "Whoa, wobbly paws! 🌀"],
+    "charging": ["Turbo treat power! Charging fast! ⚡🐕"],
+    "unplugged": ["Off the leash and ready to sprint! 🔋"],
+    "lowBattery": ["Whine... Low juice! Plug in before naptime! 🪫"],
+    "unlock": ["WOOF! You're back! Best moment of my whole day! 🐕✨"],
+    "music": ["Bopping ears to the beat! 🎵🐕"],
+    "coding": ["Watchdog Shiba scanning your code! 💻🐕"],
+    "gaming": ["Boss battle? Let's fetch that win! 🎮🔥"],
+    "chatting": ["Who's at the door? New message! 💬🐕"],
+    "offline": ["Woof? Lost the trail — no signal! 📡"],
+    "online": ["Scent found! Back online! Woof! ✨"],
+    "feed": ["CRUNCH! Best crunchy biscuit ever! 🦴💖"],
+    "sleep": ["Zzz... Paws up, dreaming of treats 💤🐕"]
   }
 }

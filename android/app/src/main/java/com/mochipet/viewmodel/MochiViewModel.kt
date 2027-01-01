@@ -189,7 +189,7 @@ class MochiViewModel(application: Application) : AndroidViewModel(application) {
 
         val gAction = when (trigger) {
             ActivityTrigger.FEED -> GamificationAction.FEED
-            ActivityTrigger.PLAY -> GamificationAction.PLAY
+            ActivityTrigger.PLAY, ActivityTrigger.SPECIAL -> GamificationAction.PLAY
             ActivityTrigger.PETTING, ActivityTrigger.TAP -> GamificationAction.PET
             ActivityTrigger.WORK -> GamificationAction.WORK
             ActivityTrigger.SLEEP -> GamificationAction.SLEEP
@@ -217,7 +217,7 @@ class MochiViewModel(application: Application) : AndroidViewModel(application) {
             notifyOverlayReact(outcome.action, outcome.bubble)
         }
         if (current.settings.voiceAutoSpeakOverlay) {
-            voiceManager.speak(outcome.bubble, current.activePack.species, current.settings.voiceLocale)
+            voiceManager.speak(outcome.bubble, current.activePack.voice, current.settings.voiceLocale)
         }
 
         viewModelScope.launch {
@@ -249,7 +249,7 @@ class MochiViewModel(application: Application) : AndroidViewModel(application) {
             )
         }
         if (snap.overlayActive) {
-            notifyOverlayReact(PetAction.RUNNING, "Thinking... ✨")
+            notifyOverlayReact(PetAction.RUNNING, snap.activePack.personality.thinking)
         }
 
         viewModelScope.launch {
@@ -344,7 +344,7 @@ class MochiViewModel(application: Application) : AndroidViewModel(application) {
             if (_uiState.value.settings.voiceRepliesEnabled || fromVoice) {
                 voiceManager.speak(
                     text = turn.assistantMessage.content,
-                    species = _uiState.value.activePack.species,
+                    voiceProfile = _uiState.value.activePack.voice,
                     localeTag = _uiState.value.settings.voiceLocale,
                 )
             }
@@ -376,7 +376,7 @@ class MochiViewModel(application: Application) : AndroidViewModel(application) {
 
     fun speakText(text: String) {
         val cur = _uiState.value
-        voiceManager.speak(text, cur.activePack.species, cur.settings.voiceLocale)
+        voiceManager.speak(text, cur.activePack.voice, cur.settings.voiceLocale)
     }
 
     fun stopSpeaking() {
@@ -420,7 +420,10 @@ class MochiViewModel(application: Application) : AndroidViewModel(application) {
                     action = PetOverlayService.ACTION_RELOAD
                 },
             )
-            notifyOverlayReact(PetAction.WAVE, "Hi! I'm ${pack.shortName}! ✨")
+            notifyOverlayReact(PetAction.WAVE, pack.personality.intro)
+        }
+        if (cur.settings.voiceRepliesEnabled || cur.settings.voiceAutoSpeakOverlay) {
+            voiceManager.speak(pack.personality.intro, pack.voice, cur.settings.voiceLocale)
         }
 
         viewModelScope.launch {

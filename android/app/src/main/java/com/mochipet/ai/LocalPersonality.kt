@@ -25,7 +25,17 @@ object LocalPersonality {
         val text = message.lowercase()
         val species = pack?.species?.lowercase() ?: "cat"
         val voice = speciesVoice(species)
+        val replies = pack?.personality?.offlineReplies.orEmpty()
         val friendPrefix = ownerName?.takeIf { it.isNotBlank() }?.let { "$it, " } ?: ""
+
+        fun personalize(custom: String?, fallback: String): String {
+            val base = custom?.takeIf { it.isNotBlank() } ?: return fallback
+            return if (!ownerName.isNullOrBlank() && !base.contains(ownerName, ignoreCase = true)) {
+                "$ownerName — $base"
+            } else {
+                base
+            }
+        }
 
         return when {
             listOf("hello", "hi", "hey", "ආයුබෝවන්", "හායි", "හෙලෝ").any { text.contains(it) } -> {
@@ -35,59 +45,58 @@ object LocalPersonality {
                     PetEmotion.ANGRY -> "Hmph, finally checking in on me? Okay, I forgive you!"
                     else -> "What are we up to today?"
                 }
-                LocalReply("${voice.greeting} Hello ${friendPrefix.trimEnd(',', ' ').ifBlank { "there" }}! I'm $petName. $extra ${voice.emoji}", "happy")
+                val fallback = "${voice.greeting} Hello ${friendPrefix.trimEnd(',', ' ').ifBlank { "there" }}! I'm $petName. $extra ${voice.emoji}"
+                LocalReply(personalize(replies["greeting"], fallback), "happy")
             }
 
-            listOf("sad", "lonely", "stressed", "upset", "bad day").any { text.contains(it) } ->
-                LocalReply("${voice.happy} Hey ${friendPrefix}I'm right here beside you. Take a deep breath — we'll get through this together! 💖${voice.emoji}", "love")
+            listOf("sad", "lonely", "stressed", "upset", "bad day").any { text.contains(it) } -> {
+                val fallback = "${voice.happy} Hey ${friendPrefix}I'm right here beside you. Take a deep breath — we'll get through this together! 💖${voice.emoji}"
+                LocalReply(personalize(replies["sad"], fallback), "love")
+            }
 
-            listOf("sleep", "tired", "නිදි", "නිදා", "මහන්සි").any { text.contains(it) } ->
-                LocalReply(
-                    pack?.personality?.sleep?.firstOrNull()
-                        ?: "Mmm... I'm feeling sleepy too. Shall we take a quick break? 💤",
-                    "sleepy",
-                )
+            listOf("sleep", "tired", "නිදි", "නිදා", "මහන්සි").any { text.contains(it) } -> {
+                val fallback = pack?.personality?.sleep?.firstOrNull()
+                    ?: "Mmm... I'm feeling sleepy too. Shall we take a quick break? 💤"
+                LocalReply(personalize(replies["sleep"], fallback), "sleepy")
+            }
 
-            listOf("work", "code", "coding", "වැඩ", "කෝඩ්", "build").any { text.contains(it) } ->
-                LocalReply(
-                    pack?.personality?.coding?.firstOrNull()
-                        ?: "You've got this, ${friendPrefix}I'm cheering you on from right here! ${voice.cheer} ✨",
-                    "proud",
-                )
+            listOf("work", "code", "coding", "වැඩ", "කෝඩ්", "build").any { text.contains(it) } -> {
+                val fallback = pack?.personality?.coding?.firstOrNull()
+                    ?: "You've got this, ${friendPrefix}I'm cheering you on from right here! ${voice.cheer} ✨"
+                LocalReply(personalize(replies["work"], fallback), "proud")
+            }
 
-            listOf("music", "song", "සින්දු", "ගීත").any { text.contains(it) } ->
-                LocalReply(
-                    pack?.personality?.music?.firstOrNull()
-                        ?: "Listening to music? I'm dancing to the beat! 🎵 ${voice.emoji}",
-                    "excited",
-                )
+            listOf("music", "song", "සින්දු", "ගීත").any { text.contains(it) } -> {
+                val fallback = pack?.personality?.music?.firstOrNull()
+                    ?: "Listening to music? I'm dancing to the beat! 🎵 ${voice.emoji}"
+                LocalReply(personalize(replies["music"], fallback), "excited")
+            }
 
-            listOf("game", "play", "සෙල්ලම්").any { text.contains(it) } ->
-                LocalReply(
-                    pack?.personality?.gaming?.firstOrNull()
-                        ?: "Let's play! ${voice.cheer} 🎮",
-                    "excited",
-                )
+            listOf("game", "play", "සෙල්ලම්").any { text.contains(it) } -> {
+                val fallback = pack?.personality?.gaming?.firstOrNull()
+                    ?: "Let's play! ${voice.cheer} 🎮"
+                LocalReply(personalize(replies["game"], fallback), "excited")
+            }
 
-            listOf("food", "eat", "hungry", "කෑම", "බඩගිනි").any { text.contains(it) } ->
-                LocalReply(
-                    pack?.personality?.feed?.firstOrNull()
-                        ?: "Yummy! I'd love a snack! 🍙 ${voice.emoji}",
-                    "excited",
-                )
+            listOf("food", "eat", "hungry", "කෑම", "බඩගිනි").any { text.contains(it) } -> {
+                val fallback = pack?.personality?.feed?.firstOrNull()
+                    ?: "Yummy! I'd love a snack! 🍙 ${voice.emoji}"
+                LocalReply(personalize(replies["food"], fallback), "excited")
+            }
 
-            listOf("name", "නම").any { text.contains(it) } ->
-                LocalReply(
-                    if (ownerName != null) {
-                        "My name is $petName, and I remember you're $ownerName! Your little AI companion on Android and Linux. ${voice.emoji}"
-                    } else {
-                        "My name is $petName! Your little AI companion on both Android and Linux. ${voice.emoji}"
-                    },
-                    "happy",
-                )
+            listOf("name", "නම").any { text.contains(it) } -> {
+                val fallback = if (ownerName != null) {
+                    "My name is $petName, and I remember you're $ownerName! Your little AI companion on Android and Linux. ${voice.emoji}"
+                } else {
+                    "My name is $petName! Your little AI companion on both Android and Linux. ${voice.emoji}"
+                }
+                LocalReply(personalize(replies["name"], fallback), "happy")
+            }
 
-            listOf("love", "cute", "හොඳයි", "ලස්සන", "ආදරෙයි").any { text.contains(it) } ->
-                LocalReply("${voice.happy} Thank you, ${friendPrefix}you're the absolute best! 💖${voice.emoji}", "love")
+            listOf("love", "cute", "හොඳයි", "ලස්සන", "ආදරෙයි").any { text.contains(it) } -> {
+                val fallback = "${voice.happy} Thank you, ${friendPrefix}you're the absolute best! 💖${voice.emoji}"
+                LocalReply(personalize(replies["love"], fallback), "love")
+            }
 
             else -> {
                 val tone = when (currentEmotion) {
@@ -95,7 +104,7 @@ object LocalPersonality {
                     PetEmotion.LOVE -> "${voice.happy} I love hearing from you, ${friendPrefix}tell me more! 💖"
                     else -> "${voice.cheer} Tell me more, ${friendPrefix}I love listening to you! ${voice.emoji}"
                 }
-                LocalReply(tone, "curious")
+                LocalReply(personalize(replies["default"], tone), "curious")
             }
         }
     }

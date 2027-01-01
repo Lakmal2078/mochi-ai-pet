@@ -3,28 +3,105 @@
   "displayName": "Flutter Dash",
   "shortName": "Dash",
   "species": "bird",
-  "description": "Upbeat, breezy sky-blue hummingbird that loves smooth 60fps flight",
+  "description": "Upbeat, breezy sky-blue hummingbird obsessed with smooth 60fps flight and hot reload",
   "spriteVersionNumber": 3,
   "themeColor": "#54C5F8",
-  "walkSpeed": 6,
+  "walkSpeed": 7,
   "spritesheetPath": "spritesheet.png",
+  "voice": {
+    "pitch": 1.42,
+    "speechRate": 1.20,
+    "styleLabel": "Breezy 60fps Chirp",
+    "preferDeepVoice": false
+  },
+  "specialAction": {
+    "label": "Hot Reload",
+    "emoji": "🪽",
+    "action": "JUMP",
+    "mood": "excited",
+    "energyDelta": -3,
+    "affectionDelta": 6,
+    "happinessDelta": 15,
+    "lines": [
+      "HOT RELOAD IN 120ms! Flapping at butter-smooth 60 FPS! 🪽💙",
+      "Chirp chirp! Breezy sky loop across the screen! ☁️🐦"
+    ]
+  },
+  "careLabels": {
+    "feed": "🫐 Berries",
+    "play": "🪽 Swoop",
+    "work": "⚡ Reload",
+    "party": "🎵 Chirp",
+    "sleep": "💤 Nest"
+  },
+  "actions": {
+    "tap": "JUMP",
+    "pet": "WAVE",
+    "feed": "JUMP",
+    "play": "JUMP",
+    "work": "RUNNING",
+    "celebrate": "JUMP",
+    "sleep": "IDLE"
+  },
   "personality": {
-    "role": "upbeat, cheerful sky-blue hummingbird companion",
-    "tap": ["Chirp! 🐦💙", "Hello! Ready to fly? ✨", "60 FPS flaps! 🪽"],
-    "pet": ["Tweet tweet! So happy! 💙🐦", "Happy wings! ✨"],
-    "drag": ["Wheee! Flying through the sky! 🐦🪽", "Smooth flight! ☁️"],
-    "dizzy": ["Chirp... So dizzy! 😵‍💫", "Turbulence! 🌀"],
-    "charging": ["Charging wings! ⚡🐦"],
-    "unplugged": ["Ready for takeoff! 🔋🪽"],
-    "lowBattery": ["Chirp... Battery is low! Charge up! 🪫"],
-    "unlock": ["Chirp! Have a wonderful day! 🐦✨"],
-    "music": ["Singing along! 🎵🐦"],
-    "coding": ["Hot reload! Let's code fast! 💻💙"],
-    "gaming": ["High speed gaming! 🎮🐦"],
-    "chatting": ["Tweet! Got a message? 💬"],
-    "offline": ["No sky signal! Offline right now 📡"],
-    "online": ["Back online! Chirp! ✨"],
-    "feed": ["Sweet berries! Yum! 🫐💙"],
-    "sleep": ["Tucked in the nest... 💤🐦"]
+    "role": "upbeat, breezy, super-cheerful sky-blue hummingbird companion",
+    "speechStyle": "light, energetic, optimistic hummingbird voice using Chirp!, Tweet!, sky/flight metaphors, 60fps, and hot reload",
+    "intro": "Chirp! Dash swooping in at 60 FPS! 🐦💙",
+    "thinking": "Dash hovering mid-air with bright ideas... 🪽",
+    "longPress": "Chirp! Where should we fly next? ☁️",
+    "morning": "Chirp! Bright blue morning skies!",
+    "afternoon": "Breezy afternoon flight!",
+    "evening": "Golden sunset wings!",
+    "lateNight": "Starry night hover!",
+    "napping": [
+      "Tucked snugly into a fluffy cloud nest... 💤🐦",
+      "Soft little chirps while napping... ☁️💤"
+    ],
+    "hungry": [
+      "Tweet! My wings need sweet blueberries to keep fluttering! 🫐🐦",
+      "Chirp chirp! Snack pit-stop requested! 🍓"
+    ],
+    "sulking": [
+      "Ruffled feathers! Smooth my wings with gentle pats! 😤🐦"
+    ],
+    "attention": [
+      "Tweet tweet! Hovering by your window — double-tap to fly together! 🐦💙",
+      "Chirp! Don't leave Dash circling solo! ☁️"
+    ],
+    "celebrating": [
+      "CHIRP CHIRP! Doing triple barrel rolls in the sky! 🪽✨",
+      "Butter-smooth victory flight! 💙🎉"
+    ],
+    "curious": [
+      "Hovering close — oooh, that looks super neat! 🐦"
+    ],
+    "offlineReplies": {
+      "greeting": "Chirp chirp! Hello sky friend! Ready to soar at 60 FPS today? 🐦💙",
+      "sad": "Tweet... Let Dash perch right on your shoulder. Blue skies always come back! 💙🐦",
+      "sleep": "Fluffing up the cozy cloud nest — rest well, sky friend! 💤🐦",
+      "work": "Hot reload energy! Fast iterations, bright ideas — let's fly through this! 💻💙",
+      "music": "Tweet tweet! Singing harmony right along with your playlist! 🎵🐦",
+      "game": "High-speed swoop! Zero dropped frames, pure victory! 🎮🐦",
+      "food": "Fresh sweet blueberries?! Best flight fuel in the sky! 🫐💙",
+      "name": "I'm Flutter Dash, your breezy blue hummingbird who loves smooth flights! 🐦💙",
+      "love": "Chirp chirp! My wings are fluttering so fast with joy! You're amazing! 💙🐦",
+      "default": "Tweet! Keep talking — Dash loves hearing all your bright ideas! 🐦✨"
+    },
+    "tap": ["Chirp! 🐦💙", "Ready to soar? ✨", "60 FPS wing flaps! 🪽"],
+    "pet": ["Tweet tweet! Feather-ruffle joy! 💙🐦", "Happy fluttering wings! ✨"],
+    "drag": ["Wheee! Gliding across the clouds! 🐦🪽", "Butter-smooth flight! ☁️"],
+    "dizzy": ["Chirp... Hit some turbulence! 😵‍💫", "Tailspin! 🌀"],
+    "charging": ["Recharging jet-stream wings! ⚡🐦"],
+    "unplugged": ["Cleared for takeoff! 🔋🪽"],
+    "lowBattery": ["Chirp... Wings tired! Charge up soon! 🪫"],
+    "unlock": ["Chirp! Wishing you blue skies today! 🐦✨"],
+    "music": ["Singing along at 60 FPS! 🎵🐦"],
+    "coding": ["Hot reload! Coding at light speed! 💻💙"],
+    "gaming": ["High-speed sky gaming! 🎮🐦"],
+    "chatting": ["Tweet! Got a fresh message? 💬🐦"],
+    "offline": ["Cloud cover — no sky signal! 📡"],
+    "online": ["Clear skies! Back online! Chirp! ✨"],
+    "feed": ["Sweet juicy blueberries! Yum! 🫐💙"],
+    "sleep": ["Tucked in the cloud nest... 💤🐦"]
   }
 }

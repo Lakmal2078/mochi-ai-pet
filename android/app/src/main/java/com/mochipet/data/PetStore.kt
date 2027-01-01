@@ -6,12 +6,16 @@ import com.mochipet.model.AiMode
 import com.mochipet.model.AppSettings
 import com.mochipet.model.ChatMessage
 import com.mochipet.model.EmotionProfile
+import com.mochipet.model.PetActionChoreography
+import com.mochipet.model.PetCareLabels
 import com.mochipet.model.PetEmotion
 import com.mochipet.model.PetGrowthStage
 import com.mochipet.model.PetMemory
 import com.mochipet.model.PetPackManifest
 import com.mochipet.model.PetPersonalityProfile
+import com.mochipet.model.PetSpecialAction
 import com.mochipet.model.PetState
+import com.mochipet.model.PetVoiceProfile
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
@@ -324,6 +328,10 @@ class PetStore(private val context: Context) {
             val walkSpeed = j.optInt("walkSpeed", 4).coerceIn(2, 9)
             val spriteVersion = j.optInt("spriteVersionNumber", 3)
             val sheetPath = j.optString("spritesheetPath").ifBlank { "spritesheet.png" }
+            val voice = parseVoice(j.optJSONObject("voice"))
+            val specialAction = parseSpecialAction(j.optJSONObject("specialAction"))
+            val careLabels = parseCareLabels(j.optJSONObject("careLabels"))
+            val actions = parseActionChoreography(j.optJSONObject("actions"))
             val personality = parsePersonality(j.optJSONObject("personality"))
             return PetPackManifest(
                 id = id,
@@ -336,15 +344,94 @@ class PetStore(private val context: Context) {
                 spriteVersionNumber = spriteVersion,
                 spritesheetPath = sheetPath,
                 isBuiltIn = isBuiltIn,
+                voice = voice,
+                specialAction = specialAction,
+                careLabels = careLabels,
+                actions = actions,
                 personality = personality,
+            )
+        }
+
+        private fun parseVoice(obj: JSONObject?): PetVoiceProfile {
+            if (obj == null) return PetVoiceProfile()
+            return PetVoiceProfile(
+                pitch = obj.optDouble("pitch", 1.15).toFloat().coerceIn(0.6f, 1.8f),
+                speechRate = obj.optDouble("speechRate", 1.02).toFloat().coerceIn(0.65f, 1.6f),
+                styleLabel = obj.optString("styleLabel").ifBlank { "Warm & Playful" },
+                preferDeepVoice = obj.optBoolean("preferDeepVoice", false),
+            )
+        }
+
+        private fun parseSpecialAction(obj: JSONObject?): PetSpecialAction {
+            if (obj == null) return PetSpecialAction()
+            val d = PetSpecialAction()
+            return PetSpecialAction(
+                label = obj.optString("label").ifBlank { d.label },
+                emoji = obj.optString("emoji").ifBlank { d.emoji },
+                action = obj.optString("action").ifBlank { d.action },
+                mood = obj.optString("mood").ifBlank { d.mood },
+                energyDelta = obj.optInt("energyDelta", d.energyDelta),
+                affectionDelta = obj.optInt("affectionDelta", d.affectionDelta),
+                happinessDelta = obj.optInt("happinessDelta", d.happinessDelta),
+                lines = jsonStringList(obj, "lines", d.lines),
+            )
+        }
+
+        private fun parseCareLabels(obj: JSONObject?): PetCareLabels {
+            if (obj == null) return PetCareLabels()
+            val d = PetCareLabels()
+            return PetCareLabels(
+                feed = obj.optString("feed").ifBlank { d.feed },
+                play = obj.optString("play").ifBlank { d.play },
+                work = obj.optString("work").ifBlank { d.work },
+                party = obj.optString("party").ifBlank { d.party },
+                sleep = obj.optString("sleep").ifBlank { d.sleep },
+            )
+        }
+
+        private fun parseActionChoreography(obj: JSONObject?): PetActionChoreography {
+            if (obj == null) return PetActionChoreography()
+            val d = PetActionChoreography()
+            return PetActionChoreography(
+                tap = obj.optString("tap").ifBlank { d.tap },
+                pet = obj.optString("pet").ifBlank { d.pet },
+                feed = obj.optString("feed").ifBlank { d.feed },
+                play = obj.optString("play").ifBlank { d.play },
+                work = obj.optString("work").ifBlank { d.work },
+                celebrate = obj.optString("celebrate").ifBlank { d.celebrate },
+                sleep = obj.optString("sleep").ifBlank { d.sleep },
             )
         }
 
         private fun parsePersonality(obj: JSONObject?): PetPersonalityProfile {
             if (obj == null) return PetPersonalityProfile.DEFAULT
             val d = PetPersonalityProfile.DEFAULT
+            val offlineMap = mutableMapOf<String, String>()
+            obj.optJSONObject("offlineReplies")?.let { repliesObj ->
+                val keys = repliesObj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    val v = repliesObj.optString(k).trim()
+                    if (v.isNotEmpty()) offlineMap[k] = v
+                }
+            }
             return PetPersonalityProfile(
                 role = obj.optString("role").ifBlank { d.role },
+                speechStyle = obj.optString("speechStyle").ifBlank { d.speechStyle },
+                intro = obj.optString("intro").ifBlank { d.intro },
+                thinking = obj.optString("thinking").ifBlank { d.thinking },
+                longPress = obj.optString("longPress").ifBlank { d.longPress },
+                morning = obj.optString("morning").ifBlank { d.morning },
+                afternoon = obj.optString("afternoon").ifBlank { d.afternoon },
+                evening = obj.optString("evening").ifBlank { d.evening },
+                lateNight = obj.optString("lateNight").ifBlank { d.lateNight },
+                napping = jsonStringList(obj, "napping", d.napping),
+                hungry = jsonStringList(obj, "hungry", d.hungry),
+                sulking = jsonStringList(obj, "sulking", d.sulking),
+                attention = jsonStringList(obj, "attention", d.attention),
+                celebrating = jsonStringList(obj, "celebrating", d.celebrating),
+                curious = jsonStringList(obj, "curious", d.curious),
+                offlineReplies = offlineMap,
                 tap = jsonStringList(obj, "tap", d.tap),
                 pet = jsonStringList(obj, "pet", d.pet),
                 drag = jsonStringList(obj, "drag", d.drag),

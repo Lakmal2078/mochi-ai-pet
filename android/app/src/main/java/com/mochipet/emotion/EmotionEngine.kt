@@ -147,6 +147,12 @@ object EmotionEngine {
                 curiosity += 3
                 hint = PetEmotion.HAPPY
             }
+            ActivityTrigger.SPECIAL -> {
+                happiness += 14
+                affection += 6
+                curiosity += 8
+                hint = PetEmotion.EXCITED
+            }
         }
 
         val clamped = EmotionProfile(

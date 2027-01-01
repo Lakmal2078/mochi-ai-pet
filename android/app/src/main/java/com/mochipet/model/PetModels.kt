@@ -66,8 +66,59 @@ data class EmotionProfile(
     val lastInteractionAt: Long = System.currentTimeMillis(),
 )
 
+data class PetVoiceProfile(
+    val pitch: Float = 1.15f,
+    val speechRate: Float = 1.02f,
+    val styleLabel: String = "Warm & Playful",
+    val preferDeepVoice: Boolean = false,
+)
+
+data class PetSpecialAction(
+    val label: String = "Special Trick",
+    val emoji: String = "✨",
+    val action: String = "READY",
+    val mood: String = "excited",
+    val energyDelta: Int = -2,
+    val affectionDelta: Int = 5,
+    val happinessDelta: Int = 10,
+    val lines: List<String> = listOf("Ta-da! Watch my signature move! ✨"),
+)
+
+data class PetCareLabels(
+    val feed: String = "🍙 Feed",
+    val play: String = "🎾 Play",
+    val work: String = "💻 Work",
+    val party: String = "🎉 Party",
+    val sleep: String = "💤 Nap",
+)
+
+data class PetActionChoreography(
+    val tap: String = "WAVE",
+    val pet: String = "READY",
+    val feed: String = "READY",
+    val play: String = "JUMP",
+    val work: String = "RUNNING",
+    val celebrate: String = "READY",
+    val sleep: String = "IDLE",
+)
+
 data class PetPersonalityProfile(
     val role: String = "warm, cheerful, playful anime companion",
+    val speechStyle: String = "warm, cozy, friendly, concise",
+    val intro: String = "Hi! I'm ready to hang out! ✨",
+    val thinking: String = "Thinking... ✨",
+    val longPress: String = "What should we do together? ✨",
+    val morning: String = "Good morning!",
+    val afternoon: String = "Good afternoon!",
+    val evening: String = "Good evening!",
+    val lateNight: String = "Up late tonight?",
+    val napping: List<String> = listOf("Yawn... Time for a cozy power nap 💤"),
+    val hungry: List<String> = listOf("My tummy is rumbling... Snack time? 🍙"),
+    val sulking: List<String> = listOf("Hmph! Give me gentle head pats to make up 😤"),
+    val attention: List<String> = listOf("Hey! I miss you! Double-tap to chat 💖"),
+    val celebrating: List<String> = listOf("Feeling awesome right now! Let's celebrate! ✨"),
+    val curious: List<String> = listOf("Ooh, what are we working on next? ✨"),
+    val offlineReplies: Map<String, String> = emptyMap(),
     val tap: List<String> = listOf("Hello there! ✨", "Mrrp! 🐾", "How are you doing? 💖"),
     val pet: List<String> = listOf("So happy right now! 💖🐾", "Yay~ More head pats please! ✨"),
     val drag: List<String> = listOf("Whoa! You're lifting me up! 🐾"),
@@ -107,6 +158,10 @@ data class PetPackManifest(
     val spriteVersionNumber: Int = 3,
     val spritesheetPath: String = "spritesheet.png",
     val isBuiltIn: Boolean = true,
+    val voice: PetVoiceProfile = PetVoiceProfile(),
+    val specialAction: PetSpecialAction = PetSpecialAction(),
+    val careLabels: PetCareLabels = PetCareLabels(),
+    val actions: PetActionChoreography = PetActionChoreography(),
     val personality: PetPersonalityProfile = PetPersonalityProfile.DEFAULT,
 )
 
@@ -208,4 +263,5 @@ enum class ActivityTrigger {
     WORK,
     CELEBRATE,
     SLEEP,
+    SPECIAL,
 }

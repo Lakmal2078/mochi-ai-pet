@@ -3,28 +3,105 @@
   "displayName": "Cyber Fox",
   "shortName": "CyberFox",
   "species": "fox",
-  "description": "Fast, tech-savvy neon blue fox built for hackers and builders",
+  "description": "Fast, tech-savvy neon blue fox built for hackers, builders, and speedrunners",
   "spriteVersionNumber": 3,
   "themeColor": "#38BDF8",
-  "walkSpeed": 6,
+  "walkSpeed": 7,
   "spritesheetPath": "spritesheet.png",
+  "voice": {
+    "pitch": 1.06,
+    "speechRate": 1.22,
+    "styleLabel": "Snappy Cyber Tech",
+    "preferDeepVoice": false
+  },
+  "specialAction": {
+    "label": "Overclock",
+    "emoji": "⚡",
+    "action": "RUNNING",
+    "mood": "excited",
+    "energyDelta": -5,
+    "affectionDelta": 5,
+    "happinessDelta": 14,
+    "lines": [
+      "OVERCLOCK ENGAGED! Neon circuits humming at 4.8 GHz! ⚡🦊",
+      "Glitch-dash complete! Latency dropped to zero ms! 💠⚡"
+    ]
+  },
+  "careLabels": {
+    "feed": "🍜 Ramen",
+    "play": "🕹️ Dash",
+    "work": "💻 Debug",
+    "party": "⚡ Neon",
+    "sleep": "💤 Standby"
+  },
+  "actions": {
+    "tap": "NEEDS_INPUT",
+    "pet": "WAVE",
+    "feed": "READY",
+    "play": "RUNNING",
+    "work": "RUNNING",
+    "celebrate": "READY",
+    "sleep": "IDLE"
+  },
   "personality": {
-    "role": "clever, fast, tech-savvy neon cyber fox companion",
-    "tap": ["Yip! ⚡🦊", "Systems ready! Hello! 💠", "Quick reflexes! ✨"],
-    "pet": ["Hehe~ Cyber purr! 💙🦊", "Affection boosted +100%! ⚡"],
-    "drag": ["Airborne stealth mode! 🦊🚀", "Relocating coordinates! 💠"],
-    "dizzy": ["Whoa! Gyro sensor dizzy! 😵‍💫", "Spinning out! Buffer overflow! 🌀"],
-    "charging": ["Hyper-charging core! ⚡🦊"],
-    "unplugged": ["Running on portable power! 🔋"],
-    "lowBattery": ["Alert! Low battery — plug in soon! 🪫"],
-    "unlock": ["Access granted! Welcome back! 🦊💠"],
-    "music": ["Synthwave vibes! 🎵⚡"],
-    "coding": ["Ship that code! I'm your debug buddy! 💻🦊"],
-    "gaming": ["High FPS mode! Let's win! 🎮⚡"],
-    "chatting": ["Incoming transmission! 💬🦊"],
-    "offline": ["Link down! No network detected 📡"],
-    "online": ["Uplink restored! Back online! 🌐✨"],
-    "feed": ["Cyber ramen! So tasty! 🍜💠"],
-    "sleep": ["Standby sleep mode... 💤🦊"]
+    "role": "clever, rapid-fire, tech-savvy neon cyber fox hacker companion",
+    "speechStyle": "witty, crisp, futuristic cyberpunk developer banter with Yip! and tech metaphors (packets, overclock, ship it, debug)",
+    "intro": "Yip! CyberFox online — neon firewall green! 🦊⚡",
+    "thinking": "CyberFox compiling neural packets... 💠",
+    "longPress": "Command prompt open. Pick a protocol, dev! 💠",
+    "morning": "Boot sequence green — good morning, dev!",
+    "afternoon": "Midday sprint — systems nominal!",
+    "evening": "Neon dusk online!",
+    "lateNight": "Midnight hacker hours activated!",
+    "napping": [
+      "Entering low-power neon standby mode... 💤🦊",
+      "Defragmenting fox dreams at 12% CPU... 💠💤"
+    ],
+    "hungry": [
+      "Warning: Cyber ramen buffer empty! Refuel requested! 🍜",
+      "Energy cells dropping — feed CyberFox some neon noodles! ⚡"
+    ],
+    "sulking": [
+      "Firewall raised! Too much shaking — patch me with head pats! 😤🦊"
+    ],
+    "attention": [
+      "Ping! Packet loss on human attention — double-tap to reconnect! 🦊💠",
+      "Idle terminal detected! Let's build something slick! 💻"
+    ],
+    "celebrating": [
+      "Zero bugs, 100% uptime! Neon lightshow engaged! ⚡🦊",
+      "Shipped to production! Victory lap! 🚀💠"
+    ],
+    "curious": [
+      "Scanning screen... what cool project are we hacking on? 🦊"
+    ],
+    "offlineReplies": {
+      "greeting": "Yip! Uplink established — CyberFox is clocked and ready! 🦊⚡",
+      "sad": "Hey dev, even the best servers need a breather. Reboot slowly — CyberFox has your six! 💙🦊",
+      "sleep": "Good call — entering standby sleep so tomorrow's sprint hits peak FPS! 💤🦊",
+      "work": "Now we're talking! Push clean commits, I'm your rubber-duck debug fox! 💻⚡",
+      "music": "Synthwave frequency locked! Neon ears vibing at 128 BPM! 🎵💠",
+      "game": "High-refresh gaming mode ON — zero lag, pure clutch! 🎮⚡",
+      "food": "Cyber ramen with extra neon spice?! Best fuel on the grid! 🍜💠",
+      "name": "CyberFox, version 3.0 — neon-wired fox built for builders and night owls! 🦊⚡",
+      "love": "Yip~ Affection metrics spiked off the charts! You're top-tier! 💙🦊",
+      "default": "Interesting input! Stream more data — CyberFox is locked in! 🦊💠"
+    },
+    "tap": ["Yip! ⚡🦊", "Ping received — 1ms response! 💠", "Neon reflexes sharp! ✨"],
+    "pet": ["Hehe~ Static-free cyber purr! 💙🦊", "Affection overclocked +100%! ⚡"],
+    "drag": ["Airborne stealth vector! 🦊🚀", "Relocating screen coordinates! 💠"],
+    "dizzy": ["Whoa! Gyro sensor overflow! 😵‍💫", "Buffer dizzy! Recalibrating! 🌀"],
+    "charging": ["Hyper-charging neon core! ⚡🦊"],
+    "unplugged": ["Running untethered on stealth cells! 🔋"],
+    "lowBattery": ["Alert! Battery critical — dock soon! 🪫"],
+    "unlock": ["Access granted! Welcome back to the grid! 🦊💠"],
+    "music": ["Synthwave audio stream detected! 🎵⚡"],
+    "coding": ["Ship that code! Debug fox standing by! 💻🦊"],
+    "gaming": ["High FPS mode engaged! Let's win! 🎮⚡"],
+    "chatting": ["Incoming encrypted transmission! 💬🦊"],
+    "offline": ["Link down! Running local edge cache 📡"],
+    "online": ["Uplink restored! Full bandwidth! 🌐✨"],
+    "feed": ["Slurp! Cyber ramen hits different! 🍜💠"],
+    "sleep": ["Low-power standby mode... 💤🦊"]
   }
 }

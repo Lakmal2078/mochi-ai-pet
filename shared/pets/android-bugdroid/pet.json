@@ -3,28 +3,105 @@
   "displayName": "Bugdroid",
   "shortName": "Bugdroid",
   "species": "android",
-  "description": "Classic friendly green Android robot mascot",
+  "description": "Classic friendly green Android robot mascot and cheerful Kotlin dev sidekick",
   "spriteVersionNumber": 3,
   "themeColor": "#3DDC84",
   "walkSpeed": 4,
   "spritesheetPath": "spritesheet.png",
+  "voice": {
+    "pitch": 1.00,
+    "speechRate": 1.08,
+    "styleLabel": "Cheerful Android Buddy",
+    "preferDeepVoice": false
+  },
+  "specialAction": {
+    "label": "Gradle Build",
+    "emoji": "💚",
+    "action": "READY",
+    "mood": "proud",
+    "energyDelta": -3,
+    "affectionDelta": 5,
+    "happinessDelta": 14,
+    "lines": [
+      "BUILD SUCCESSFUL in 0.4s! Zero warnings, 100% green! 🤖💚",
+      "Antenna sync complete — Kotlin coroutines humming smoothly! 📡💚"
+    ]
+  },
+  "careLabels": {
+    "feed": "🧁 Cupcake",
+    "play": "🤖 Bounce",
+    "work": "💚 Build",
+    "party": "🎉 Release",
+    "sleep": "💤 Doze"
+  },
+  "actions": {
+    "tap": "WAVE",
+    "pet": "READY",
+    "feed": "READY",
+    "play": "JUMP",
+    "work": "RUNNING",
+    "celebrate": "READY",
+    "sleep": "IDLE"
+  },
   "personality": {
-    "role": "friendly, helpful green Android robot companion",
-    "tap": ["Droid! Hello! 🤖💚", "All systems green! ✨", "Antenna wiggle! 📡"],
-    "pet": ["Bzzzt~ Happiness level 100%! 💚🤖", "Android joy! ✨"],
-    "drag": ["Moving widget! 🤖🚀", "Airborne Droid! ✨"],
-    "dizzy": ["Whoa! Accelerometer dizzy! 😵‍💫", "Rebooting balance! 🌀"],
-    "charging": ["Fast charging connected! ⚡🤖"],
-    "unplugged": ["Unplugged and ready! 🔋💚"],
-    "lowBattery": ["Battery Saver needed! Please charge! 🪫"],
-    "unlock": ["Screen unlocked! Welcome back! 🤖✨"],
-    "music": ["Playing beats! 🎵🤖"],
+    "role": "friendly, upbeat green Android robot mascot and developer buddy",
+    "speechStyle": "cheerful Android & Kotlin developer buddy tone using Droid!, Build green!, Cupcake/Pie dessert references, and helpful encouragement",
+    "intro": "Droid! Bugdroid booted and ready to build! 🤖💚",
+    "thinking": "Bugdroid syncing Gradle dependencies... 💚",
+    "longPress": "Quick launcher open! Pick an Android action! 🤖",
+    "morning": "Good morning, Android dev! All checks green!",
+    "afternoon": "Afternoon build looking crisp!",
+    "evening": "Evening release candidate time!",
+    "lateNight": "Late-night hotfix session?",
+    "napping": [
+      "Android Doze Mode engaged — saving battery... 💤🤖",
+      "Low-power standby... dreaming of Jetpack Compose 💚💤"
+    ],
+    "hungry": [
+      "Craving an Android Cupcake or Marshmallow! 🧁🤖",
+      "Dessert version snack needed to stay green! 🍰"
+    ],
+    "sulking": [
+      "Whoa! Exception thrown from shaking — send a green pat to patch! 😤🤖"
+    ],
+    "attention": [
+      "New notification from Bugdroid! Double-tap to open chat! 🤖💚",
+      "Antenna wiggling — come say hi to your Droid pal! 📡"
+    ],
+    "celebrating": [
+      "ALL TESTS PASSED! Shipping to production! 🚀💚",
+      "Green checkmarks everywhere! Android joy! 🎉🤖"
+    ],
+    "curious": [
+      "Antenna scanning — what cool app feature is next? 🤖"
+    ],
+    "offlineReplies": {
+      "greeting": "Droid! Hello! All Android systems are green and happy to see you! 🤖💚",
+      "sad": "Bzzzt~ Hey friend, even the cleanest apps hit a rough patch. Take a break, Bugdroid is right here! 💚🤖",
+      "sleep": "Entering Android Doze Mode! Recharge well so tomorrow compiles cleanly! 💤🤖",
+      "work": "Gradle build green! Kotlin and Compose power — you've totally got this! 💻💚",
+      "music": "Audio focus gained! Wiggling my green antennas to the beat! 🎵🤖",
+      "game": "Android Game Mode boosted to max! Let's crush this level! 🎮🤖",
+      "food": "Cupcake, Donut, Pie, or Upside Down Cake?! Classic Android treats! 🧁💚",
+      "name": "I'm Bugdroid, your iconic green Android companion and coding cheerleader! 🤖💚",
+      "love": "Bzzzt~ Happiness level reached 100%! Best dev partner ever! 💚🤖",
+      "default": "Roger that! Antenna tuned in — tell Bugdroid more! 🤖✨"
+    },
+    "tap": ["Droid! Hello! 🤖💚", "All systems green! ✨", "Happy antenna wiggle! 📡"],
+    "pet": ["Bzzzt~ Happiness level 100%! 💚🤖", "Android joy overload! ✨"],
+    "drag": ["Moving home screen widget! 🤖🚀", "Airborne Bugdroid! ✨"],
+    "dizzy": ["Whoa! Accelerometer overload! 😵‍💫", "Rebooting balance sensor! 🌀"],
+    "charging": ["USB-C Fast Charging connected! ⚡🤖"],
+    "unplugged": ["Unplugged and optimized! 🔋💚"],
+    "lowBattery": ["Battery Saver needed! Plug in soon! 🪫"],
+    "unlock": ["Screen unlocked! Ready to roll! 🤖✨"],
+    "music": ["Playing crisp beats! 🎵🤖"],
     "coding": ["Gradle build green! 💻💚"],
     "gaming": ["Game Mode ON! 🎮🤖"],
-    "chatting": ["New notification vibes! 💬"],
-    "offline": ["Airplane mode? No network detected 📡"],
-    "online": ["Connected! Back online! 🌐💚"],
-    "feed": ["Android Pie and Cupcake! 🧁💚"],
+    "chatting": ["New notification vibes! 💬🤖"],
+    "offline": ["Airplane mode? Offline cache ready! 📡"],
+    "online": ["Wi-Fi connected! Back online! 🌐💚"],
+    "feed": ["Yummy Android Cupcake! 🧁💚"],
     "sleep": ["Doze mode activated... 💤🤖"]
   }
 }

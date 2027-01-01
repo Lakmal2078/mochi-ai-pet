@@ -129,6 +129,12 @@ fun PacksScreen(
                                 color = MochiColors.TextMuted,
                             )
                             Text(
+                                text = "🎙️ ${pack.voice.styleLabel} • ${pack.specialAction.emoji} ${pack.specialAction.label}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MochiColors.Primary,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Text(
                                 text = "Species: ${pack.species} • Speed: ${pack.walkSpeed}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MochiColors.TextMuted,

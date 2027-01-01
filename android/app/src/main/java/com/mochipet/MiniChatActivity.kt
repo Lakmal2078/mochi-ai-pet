@@ -109,7 +109,7 @@ private fun MiniChatOverlayDialog(
                 Intent(context, PetOverlayService::class.java).apply {
                     action = PetOverlayService.ACTION_REACT
                     putExtra(PetOverlayService.EXTRA_PET_ACTION, PetAction.RUNNING.name)
-                    putExtra(PetOverlayService.EXTRA_BUBBLE, "Thinking... ✨")
+                    putExtra(PetOverlayService.EXTRA_BUBBLE, activePack.personality.thinking)
                 },
             )
         }
@@ -184,7 +184,7 @@ private fun MiniChatOverlayDialog(
                 )
             }
             if (settings.voiceRepliesEnabled || fromVoice) {
-                voiceManager.speak(turn.assistantMessage.content, activePack.species, settings.voiceLocale)
+                voiceManager.speak(turn.assistantMessage.content, activePack.voice, settings.voiceLocale)
             }
             sending = false
         }

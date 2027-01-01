@@ -208,6 +208,63 @@ class MochiUnitTest {
     }
 
     @Test
+    fun allNinePetsHaveDistinctVoicesActionsAndMessages() {
+        val sharedPetsDir = File("../shared/pets")
+        if (!sharedPetsDir.exists()) return
+
+        val packs = sharedPetsDir.listFiles()
+            ?.filter { it.isDirectory && File(it, "pet.json").exists() }
+            ?.map { dir ->
+                PetStore.parseManifest(JSONObject(File(dir, "pet.json").readText()), dir.name, isBuiltIn = true)
+            }
+            .orEmpty()
+        assertEquals(9, packs.size)
+
+        // 1. Every pet has a distinct voice (pitch, speechRate) and styleLabel
+        assertEquals(9, packs.map { Pair(it.voice.pitch, it.voice.speechRate) }.toSet().size)
+        assertEquals(9, packs.map { it.voice.styleLabel }.toSet().size)
+
+        // 2. Every pet has a distinct signature special action & bubble
+        assertEquals(9, packs.map { it.specialAction.label }.toSet().size)
+        val specialBubbles = packs.map { ActivityMapper.reactionFor(ActivityTrigger.SPECIAL, it, seed = 0).bubble }
+        assertEquals(9, specialBubbles.toSet().size)
+
+        // 3. Every pet has distinct intro, thinking, longPress, morning, napping, hungry, attention, and offline greeting messages
+        assertEquals(9, packs.map { it.personality.intro }.toSet().size)
+        assertEquals(9, packs.map { it.personality.thinking }.toSet().size)
+        assertEquals(9, packs.map { it.personality.longPress }.toSet().size)
+        assertEquals(9, packs.map { it.personality.morning }.toSet().size)
+        assertEquals(9, packs.map { it.personality.napping.first() }.toSet().size)
+        assertEquals(9, packs.map { it.personality.hungry.first() }.toSet().size)
+        assertEquals(9, packs.map { it.personality.attention.first() }.toSet().size)
+        assertEquals(9, packs.map { LocalPersonality.reply("hello", it.shortName, it).text }.toSet().size)
+
+        // 4. Multiple distinct action choreographies across pets
+        val actionSignatures = packs.map {
+            listOf(it.actions.tap, it.actions.pet, it.actions.feed, it.actions.play, it.actions.work, it.specialAction.action)
+        }.toSet()
+        assertTrue("Expected diverse action choreographies across pets, found ${actionSignatures.size}", actionSignatures.size >= 6)
+
+        // 5. All new personality/special lines remain strictly English (no Sinhala codepoints)
+        packs.forEach { p ->
+            val lines = listOf(
+                p.personality.intro,
+                p.personality.thinking,
+                p.personality.longPress,
+                p.personality.morning,
+                p.personality.afternoon,
+                p.personality.evening,
+                p.personality.lateNight,
+            ) + p.personality.napping + p.personality.hungry + p.personality.sulking +
+                p.personality.attention + p.personality.celebrating + p.personality.curious +
+                p.specialAction.lines + p.personality.offlineReplies.values
+            lines.forEach { line ->
+                assertFalse("Found Sinhala in ${p.id}: $line", line.any { it in '\u0D80'..'\u0DFF' })
+            }
+        }
+    }
+
+    @Test
     fun allActivityTriggersAndLocalRepliesAreStrictlyEnglish() {
         val defaultPack = PetPackManifest(id = "mochi-cat", displayName = "Mochi Cat", shortName = "Mochi", species = "cat")
         ActivityTrigger.entries.forEach { trigger ->

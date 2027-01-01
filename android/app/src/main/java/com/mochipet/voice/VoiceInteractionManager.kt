@@ -10,6 +10,8 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
+import android.speech.tts.Voice
+import com.mochipet.model.PetVoiceProfile
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -71,25 +73,65 @@ class VoiceInteractionManager(private val appContext: Context) {
     }
 
     fun speak(text: String, species: String = "cat", localeTag: String = "en-US") {
+        val fallback = voiceProfileForSpecies(species)
+        speak(
+            text = text,
+            voiceProfile = PetVoiceProfile(
+                pitch = fallback.pitch,
+                speechRate = fallback.speechRate,
+                styleLabel = species,
+                preferDeepVoice = fallback.pitch < 0.96f,
+            ),
+            localeTag = localeTag,
+        )
+    }
+
+    fun speak(text: String, voiceProfile: PetVoiceProfile, localeTag: String = "en-US") {
         val clean = sanitizeForSpeech(text)
         if (clean.isBlank() || !ttsReady) return
         val engine = tts ?: return
-        val profile = voiceProfileForSpecies(species)
         mainHandler.post {
             runCatching {
                 val hasSinhala = clean.any { it in '\u0D80'..'\u0DFF' }
                 val targetLocale = if (hasSinhala) Locale.forLanguageTag("si-LK") else Locale.forLanguageTag(localeTag)
                 val langSupport = engine.isLanguageAvailable(targetLocale)
-                if (langSupport >= TextToSpeech.LANG_AVAILABLE) {
-                    engine.language = targetLocale
-                } else {
-                    engine.language = Locale.US
+                val activeLocale = if (langSupport >= TextToSpeech.LANG_AVAILABLE) targetLocale else Locale.US
+                engine.language = activeLocale
+
+                // Pick a distinct system TTS voice matching this pet's timbre when available
+                selectDistinctVoice(engine, activeLocale, voiceProfile)?.let { chosen ->
+                    engine.voice = chosen
                 }
-                engine.setPitch(profile.pitch)
-                engine.setSpeechRate(profile.speechRate)
+
+                engine.setPitch(voiceProfile.pitch.coerceIn(0.6f, 1.8f))
+                engine.setSpeechRate(voiceProfile.speechRate.coerceIn(0.65f, 1.6f))
                 engine.speak(clean, TextToSpeech.QUEUE_FLUSH, null, UUID.randomUUID().toString())
             }
         }
+    }
+
+    private fun selectDistinctVoice(
+        engine: TextToSpeech,
+        locale: Locale,
+        profile: PetVoiceProfile,
+    ): Voice? {
+        val voices = runCatching { engine.voices }.getOrNull() ?: return null
+        val matching = voices
+            .filter { !it.isNetworkConnectionRequired && it.locale.language.equals(locale.language, ignoreCase = true) }
+            .sortedBy { it.name }
+        if (matching.isEmpty()) return null
+
+        val preferred = matching.filter { v ->
+            val n = v.name.lowercase()
+            if (profile.preferDeepVoice) {
+                n.contains("male") || n.contains("-m-") || n.contains("iom") || n.contains("tpd") || n.contains("iol")
+            } else {
+                n.contains("female") || n.contains("-f-") || n.contains("sfg") || n.contains("tpf") || n.contains("iob")
+            }
+        }
+        val pool = preferred.ifEmpty { matching }
+        val idx = ((profile.styleLabel.hashCode() % pool.size) + pool.size) % pool.size
+        return pool[idx]
     }
 
     fun stopSpeaking() {

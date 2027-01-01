@@ -270,8 +270,10 @@ class PetOverlayService : Service() {
                     }
                     val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
                     val idleMs = (now - lastInteractionMs).coerceAtLeast(0L)
+                    val pack = petStore.getPetPack(decayedState.activePetId)
                     val decision = PetBehaviorEngine.decideNextBehavior(
                         state = decayedState,
+                        pack = pack,
                         hourOfDay = hour,
                         idleMs = idleMs,
                         seed = autonomousSeed++,
@@ -386,7 +388,7 @@ class PetOverlayService : Service() {
         )
         val gAction = when (trigger) {
             ActivityTrigger.FEED -> GamificationAction.FEED
-            ActivityTrigger.PLAY -> GamificationAction.PLAY
+            ActivityTrigger.PLAY, ActivityTrigger.SPECIAL -> GamificationAction.PLAY
             ActivityTrigger.WORK -> GamificationAction.WORK
             ActivityTrigger.SLEEP -> GamificationAction.SLEEP
             ActivityTrigger.CELEBRATE -> GamificationAction.CELEBRATE
@@ -407,7 +409,7 @@ class PetOverlayService : Service() {
         if (settings.voiceAutoSpeakOverlay) {
             runCatching {
                 (application as? MochiApplication)?.container?.voiceManager
-                    ?.speak(outcome.bubble, pack.species, settings.voiceLocale)
+                    ?.speak(outcome.bubble, pack.voice, settings.voiceLocale)
             }
         }
     }
@@ -611,7 +613,14 @@ class PetOverlayService : Service() {
             ),
         )
         overlayView?.reloadPet()
-        overlayView?.triggerReaction(PetAction.WAVE, "Hi! I'm ${next.shortName}! ✨", durationTicks = 22)
+        overlayView?.triggerReaction(PetAction.WAVE, next.personality.intro, durationTicks = 22)
+        val settings = petStore.loadSettings()
+        if (settings.voiceAutoSpeakOverlay) {
+            runCatching {
+                (application as? MochiApplication)?.container?.voiceManager
+                    ?.speak(next.personality.intro, next.voice, settings.voiceLocale)
+            }
+        }
         updateNotification()
     }
 
@@ -637,6 +646,7 @@ class PetOverlayService : Service() {
         }
 
         val items = listOf(
+            activePack.specialAction.emoji to { dispatchTrigger(ActivityTrigger.SPECIAL) },
             "🍙" to { dispatchTrigger(ActivityTrigger.FEED) },
             "🎾" to { dispatchTrigger(ActivityTrigger.PLAY) },
             "💻" to { dispatchTrigger(ActivityTrigger.WORK) },

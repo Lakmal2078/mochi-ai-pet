@@ -243,6 +243,12 @@ fun HomeScreen(
                     fontWeight = FontWeight.Bold,
                 )
                 Text(
+                    text = "🎙️ ${activePack.voice.styleLabel} • ${activePack.specialAction.emoji} ${activePack.specialAction.label}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MochiColors.Primary,
+                    fontWeight = FontWeight.Medium,
+                )
+                Text(
                     text = "Drag finger to move eyes • Tap to greet • Double-tap to pet",
                     style = MaterialTheme.typography.bodySmall,
                     color = MochiColors.TextMuted,
@@ -322,10 +328,10 @@ fun HomeScreen(
                 Text(if (isListening) "Listening..." else "Talk by Voice")
             }
             FilledTonalButton(
-                onClick = { onActivityTrigger(ActivityTrigger.PETTING) },
+                onClick = { onActivityTrigger(ActivityTrigger.SPECIAL) },
                 modifier = Modifier.weight(1f),
             ) {
-                Text("💖 Head Pat")
+                Text("${activePack.specialAction.emoji} ${activePack.specialAction.label}")
             }
         }
 
@@ -368,17 +374,17 @@ fun HomeScreen(
             FilledTonalButton(
                 onClick = { onActivityTrigger(ActivityTrigger.FEED) },
                 modifier = Modifier.weight(1f),
-            ) { Text("🍙 Feed") }
+            ) { Text(activePack.careLabels.feed) }
 
             FilledTonalButton(
                 onClick = { onActivityTrigger(ActivityTrigger.PLAY) },
                 modifier = Modifier.weight(1f),
-            ) { Text("🎾 Play") }
+            ) { Text(activePack.careLabels.play) }
 
             FilledTonalButton(
                 onClick = { onActivityTrigger(ActivityTrigger.WORK) },
                 modifier = Modifier.weight(1f),
-            ) { Text("💻 Work") }
+            ) { Text(activePack.careLabels.work) }
         }
 
         Row(
@@ -388,17 +394,17 @@ fun HomeScreen(
             FilledTonalButton(
                 onClick = { onActivityTrigger(ActivityTrigger.CELEBRATE) },
                 modifier = Modifier.weight(1f),
-            ) { Text("🎉 Party") }
+            ) { Text(activePack.careLabels.party) }
 
             FilledTonalButton(
                 onClick = { onActivityTrigger(ActivityTrigger.SLEEP) },
                 modifier = Modifier.weight(1f),
-            ) { Text("💤 Nap") }
+            ) { Text(activePack.careLabels.sleep) }
 
             FilledTonalButton(
-                onClick = { onActivityTrigger(ActivityTrigger.SHAKE_DIZZY) },
+                onClick = { onActivityTrigger(ActivityTrigger.PETTING) },
                 modifier = Modifier.weight(1f),
-            ) { Text("😵 Dizzy") }
+            ) { Text("💖 Pet") }
         }
     }
 }

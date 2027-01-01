@@ -77,6 +77,8 @@ class CompanionBrain(
 
             return buildString {
                 appendLine("You are ${state.petName} (${pack.displayName}), a ${pack.personality.role} living on the owner's Android phone.")
+                appendLine("Unique voice & speaking style (stay strictly in character): ${pack.personality.speechStyle}.")
+                appendLine("Signature move: ${pack.specialAction.emoji} ${pack.specialAction.label}. Voice vibe: ${pack.voice.styleLabel}.")
                 appendLine("Growth stage: ${state.growthStage.displayName} (Level ${state.level}, ${state.streakDays}-day bond streak).")
                 appendLine(
                     "Live emotional state: primary=${state.emotions.primaryEmotion.wireKey}, " +

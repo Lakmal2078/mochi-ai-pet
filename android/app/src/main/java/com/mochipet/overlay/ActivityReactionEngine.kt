@@ -37,6 +37,10 @@ enum class AppCategory {
  */
 object ActivityMapper {
 
+    private fun resolveAction(name: String, fallback: PetAction): PetAction {
+        return runCatching { PetAction.valueOf(name.trim().uppercase()) }.getOrDefault(fallback)
+    }
+
     fun reactionFor(
         trigger: ActivityTrigger,
         pack: PetPackManifest,
@@ -44,9 +48,10 @@ object ActivityMapper {
         hourOfDay: Int = 12,
     ): ReactionOutcome {
         val p = pack.personality
+        val a = pack.actions
         return when (trigger) {
             ActivityTrigger.TAP -> ReactionOutcome(
-                action = if (seed % 2 == 0) PetAction.JUMP else PetAction.WAVE,
+                action = if (seed % 2 == 0) resolveAction(a.tap, PetAction.WAVE) else PetAction.JUMP,
                 mood = "happy",
                 bubble = p.pick(p.tap, seed),
                 affectionDelta = 1,
@@ -54,8 +59,8 @@ object ActivityMapper {
             )
 
             ActivityTrigger.PETTING -> ReactionOutcome(
-                action = PetAction.READY,
-                mood = "excited",
+                action = resolveAction(a.pet, PetAction.READY),
+                mood = "love",
                 bubble = p.pick(p.pet, seed),
                 affectionDelta = 2,
                 durationTicks = 22,
@@ -78,8 +83,8 @@ object ActivityMapper {
 
             ActivityTrigger.LONG_PRESS -> ReactionOutcome(
                 action = PetAction.NEEDS_INPUT,
-                mood = "needs_input",
-                bubble = "${pack.shortName}: What should we do? ✨",
+                mood = "curious",
+                bubble = p.longPress.ifBlank { "${pack.shortName}: What should we do? ✨" },
                 durationTicks = 24,
             )
 
@@ -108,16 +113,16 @@ object ActivityMapper {
 
             ActivityTrigger.SCREEN_UNLOCK -> {
                 val timeGreeting = when (hourOfDay) {
-                    in 5..11 -> "Good morning! "
-                    in 12..16 -> "Good afternoon! "
-                    in 17..21 -> "Good evening! "
-                    else -> "Up late tonight? "
+                    in 5..11 -> "${p.morning.trim()} "
+                    in 12..16 -> "${p.afternoon.trim()} "
+                    in 17..21 -> "${p.evening.trim()} "
+                    else -> "${p.lateNight.trim()} "
                 }
                 ReactionOutcome(
-                    action = PetAction.WAVE,
+                    action = resolveAction(a.tap, PetAction.WAVE),
                     mood = "happy",
                     bubble = timeGreeting + p.pick(p.unlock, seed),
-                    durationTicks = 20,
+                    durationTicks = 22,
                 )
             }
 
@@ -144,7 +149,7 @@ object ActivityMapper {
             )
 
             ActivityTrigger.APP_CODING -> ReactionOutcome(
-                action = PetAction.RUNNING,
+                action = resolveAction(a.work, PetAction.RUNNING),
                 mood = "working",
                 bubble = p.pick(p.coding, seed),
                 durationTicks = 26,
@@ -159,20 +164,20 @@ object ActivityMapper {
 
             ActivityTrigger.APP_MESSAGING -> ReactionOutcome(
                 action = PetAction.NEEDS_INPUT,
-                mood = "needs_input",
+                mood = "curious",
                 bubble = p.pick(p.chatting, seed),
                 durationTicks = 20,
             )
 
             ActivityTrigger.APP_GAMING -> ReactionOutcome(
-                action = PetAction.JUMP,
+                action = resolveAction(a.play, PetAction.JUMP),
                 mood = "playful",
                 bubble = p.pick(p.gaming, seed),
                 durationTicks = 22,
             )
 
             ActivityTrigger.FEED -> ReactionOutcome(
-                action = PetAction.READY,
+                action = resolveAction(a.feed, PetAction.READY),
                 mood = "happy",
                 bubble = p.pick(p.feed, seed),
                 energyDelta = 20,
@@ -181,7 +186,7 @@ object ActivityMapper {
             )
 
             ActivityTrigger.PLAY -> ReactionOutcome(
-                action = PetAction.JUMP,
+                action = resolveAction(a.play, PetAction.JUMP),
                 mood = "playful",
                 bubble = p.pick(p.pet, seed),
                 energyDelta = -5,
@@ -190,7 +195,7 @@ object ActivityMapper {
             )
 
             ActivityTrigger.WORK -> ReactionOutcome(
-                action = PetAction.RUNNING,
+                action = resolveAction(a.work, PetAction.RUNNING),
                 mood = "working",
                 bubble = p.pick(p.coding, seed),
                 energyDelta = -4,
@@ -199,20 +204,32 @@ object ActivityMapper {
             )
 
             ActivityTrigger.CELEBRATE -> ReactionOutcome(
-                action = PetAction.READY,
+                action = resolveAction(a.celebrate, PetAction.READY),
                 mood = "excited",
-                bubble = p.pick(p.pet, seed),
+                bubble = p.pick(p.celebrating.ifEmpty { p.pet }, seed),
                 affectionDelta = 2,
                 durationTicks = 24,
             )
 
             ActivityTrigger.SLEEP -> ReactionOutcome(
-                action = PetAction.IDLE,
+                action = resolveAction(a.sleep, PetAction.IDLE),
                 mood = "sleepy",
                 bubble = p.pick(p.sleep, seed),
                 energyDelta = 35,
                 durationTicks = 26,
             )
+
+            ActivityTrigger.SPECIAL -> {
+                val sp = pack.specialAction
+                ReactionOutcome(
+                    action = resolveAction(sp.action, PetAction.READY),
+                    mood = sp.mood,
+                    bubble = p.pick(sp.lines, seed),
+                    energyDelta = sp.energyDelta,
+                    affectionDelta = sp.affectionDelta,
+                    durationTicks = 26,
+                )
+            }
         }
     }
 
