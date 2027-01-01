@@ -8,6 +8,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
@@ -17,12 +19,17 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.mochipet.model.ChatMessage
 import com.mochipet.model.PetEmotion
-import com.mochipet.ui.theme.MochiColors
+import com.mochipet.ui.theme.MochiTheme
 
 @Composable
 fun ChatScreen(
@@ -38,8 +45,17 @@ fun ChatScreen(
     onSpeakMessage: (String) -> Unit,
     onStopSpeaking: () -> Unit,
 ) {
+    val colors = MochiTheme.colors
     var input by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
+
+    fun submitInput() {
+        val text = input.trim()
+        if (text.isNotEmpty() && !isThinking) {
+            input = ""
+            onSend(text)
+        }
+    }
 
     LaunchedEffect(messages.size, isThinking) {
         if (messages.isNotEmpty()) {
@@ -56,10 +72,14 @@ fun ChatScreen(
         )
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .imePadding(),
+    ) {
         // AI Brain provider + Voice status bar
         Surface(
-            color = MochiColors.SurfaceSoft,
+            color = colors.surfaceSoft,
             modifier = Modifier.fillMaxWidth(),
         ) {
             Row(
@@ -67,7 +87,7 @@ fun ChatScreen(
                     .fillMaxWidth()
                     .padding(horizontal = 14.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 val brainLabel = when (lastProvider) {
                     "firebase-ai" -> "🧠 Firebase AI (Gemini)"
@@ -78,14 +98,17 @@ fun ChatScreen(
                 Text(
                     text = "$brainLabel • English & Sinhala chat",
                     style = MaterialTheme.typography.labelSmall,
-                    color = MochiColors.TextMuted,
+                    color = colors.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
                 if (isSpeaking) {
                     TextButton(
                         onClick = onStopSpeaking,
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                     ) {
-                        Text("Stop Voice", style = MaterialTheme.typography.labelSmall, color = MochiColors.Error)
+                        Text("Stop Voice", style = MaterialTheme.typography.labelSmall, color = colors.error)
                     }
                 }
             }
@@ -103,7 +126,7 @@ fun ChatScreen(
             if (messages.isEmpty()) {
                 item {
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = MochiColors.SurfaceSoft),
+                        colors = CardDefaults.cardColors(containerColor = colors.surfaceSoft),
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
@@ -119,7 +142,7 @@ fun ChatScreen(
                             Text(
                                 text = "Write or speak in English or Sinhala. $petName remembers facts about you, reacts emotionally, and earns XP as you bond!",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MochiColors.TextMuted,
+                                color = colors.textMuted,
                             )
                         }
                     }
@@ -146,32 +169,31 @@ fun ChatScreen(
                         Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
                             Text(
                                 text = msg.content,
-                                color = if (isUser) Color.White else MochiColors.TextPrimary,
+                                color = if (isUser) MaterialTheme.colorScheme.onPrimary else colors.textPrimary,
                                 style = MaterialTheme.typography.bodyMedium,
                             )
                             if (!isUser) {
-                                Spacer(Modifier.height(4.dp))
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 ) {
                                     msg.moodTag?.takeIf { it.isNotBlank() }?.let { tag ->
                                         val em = PetEmotion.fromKey(tag)
                                         Text(
                                             text = "${em.emoji} ${em.label}",
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = MochiColors.TextMuted,
+                                            color = colors.textMuted,
                                         )
                                     }
                                     IconButton(
                                         onClick = { onSpeakMessage(msg.content) },
-                                        modifier = Modifier.size(22.dp),
+                                        modifier = Modifier.minimumInteractiveComponentSize(),
                                     ) {
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Filled.VolumeUp,
                                             contentDescription = "Speak reply",
-                                            tint = MochiColors.Primary,
-                                            modifier = Modifier.size(16.dp),
+                                            tint = colors.primary,
+                                            modifier = Modifier.size(18.dp),
                                         )
                                     }
                                 }
@@ -185,7 +207,8 @@ fun ChatScreen(
                 item(key = "thinking_indicator") {
                     Surface(
                         shape = RoundedCornerShape(16.dp),
-                        color = MochiColors.SurfaceSoft,
+                        color = colors.surfaceSoft,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -195,12 +218,12 @@ fun ChatScreen(
                             CircularProgressIndicator(
                                 modifier = Modifier.size(14.dp),
                                 strokeWidth = 2.dp,
-                                color = MochiColors.Primary,
+                                color = colors.primary,
                             )
                             Text(
-                                text = "$petName is thinking...",
+                                text = "$petName is thinking…",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MochiColors.TextMuted,
+                                color = colors.textMuted,
                             )
                         }
                     }
@@ -211,14 +234,16 @@ fun ChatScreen(
         // Live voice listening bar
         if (isListening) {
             Surface(
-                color = MochiColors.Primary.copy(alpha = 0.14f),
-                modifier = Modifier.fillMaxWidth(),
+                color = colors.primary.copy(alpha = 0.14f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { liveRegion = LiveRegionMode.Polite },
             ) {
                 Text(
-                    text = if (partialTranscript.isNotBlank()) "🎙️ \"$partialTranscript\"" else "🎙️ Listening... speak now",
+                    text = if (partialTranscript.isNotBlank()) "🎙️ “$partialTranscript”" else "🎙️ Listening… speak now",
                     style = MaterialTheme.typography.bodySmall,
                     fontWeight = FontWeight.Medium,
-                    color = MochiColors.Primary,
+                    color = colors.primary,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                 )
             }
@@ -256,32 +281,30 @@ fun ChatScreen(
                 Icon(
                     imageVector = if (isListening) Icons.Default.Stop else Icons.Default.Mic,
                     contentDescription = if (isListening) "Stop listening" else "Voice input",
-                    tint = if (isListening) MochiColors.Error else MochiColors.Primary,
+                    tint = if (isListening) colors.error else colors.primary,
                 )
             }
             OutlinedTextField(
                 value = input,
                 onValueChange = { input = it },
-                placeholder = { Text("Message $petName...") },
-                modifier = Modifier.weight(1f),
+                placeholder = { Text("Message $petName…") },
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { contentDescription = "Message $petName" },
                 singleLine = true,
                 enabled = !isThinking,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { submitInput() }),
             )
             Spacer(Modifier.width(6.dp))
             IconButton(
                 enabled = !isThinking && input.isNotBlank(),
-                onClick = {
-                    val text = input.trim()
-                    if (text.isNotEmpty()) {
-                        input = ""
-                        onSend(text)
-                    }
-                },
+                onClick = { submitInput() },
             ) {
                 Icon(
                     Icons.AutoMirrored.Filled.Send,
-                    contentDescription = "Send",
-                    tint = if (!isThinking && input.isNotBlank()) MochiColors.Primary else MochiColors.TextMuted,
+                    contentDescription = "Send Message",
+                    tint = if (!isThinking && input.isNotBlank()) colors.primary else colors.textMuted,
                 )
             }
         }

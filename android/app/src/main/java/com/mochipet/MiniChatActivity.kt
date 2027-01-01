@@ -10,11 +10,15 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Close
@@ -26,7 +30,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.mochipet.emotion.EmotionEngine
@@ -38,7 +50,7 @@ import com.mochipet.model.PetAction
 import com.mochipet.overlay.PetOverlayService
 import com.mochipet.sprite.SpriteSheetMath
 import com.mochipet.ui.theme.MochiAppTheme
-import com.mochipet.ui.theme.MochiColors
+import com.mochipet.ui.theme.MochiTheme
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -50,7 +62,7 @@ class MiniChatActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
-            MochiAppTheme {
+            MochiAppTheme(syncSystemBars = false) {
                 MiniChatOverlayDialog(
                     onDismiss = { finish() },
                     onExpandFullApp = {
@@ -74,6 +86,7 @@ private fun MiniChatOverlayDialog(
     onExpandFullApp: () -> Unit,
 ) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val colors = MochiTheme.colors
     val container = remember { (context.applicationContext as MochiApplication).container }
     val store = container.store
     val brain = container.companionBrain
@@ -81,6 +94,7 @@ private fun MiniChatOverlayDialog(
     val firestoreRepo = container.firestoreRepo
     val voiceManager = container.voiceManager
     val scope = rememberCoroutineScope()
+    val listState = rememberLazyListState()
 
     var petState by remember { mutableStateOf(store.loadState()) }
     val activePack = remember(petState.activePetId) { store.getPetPack(petState.activePetId) }
@@ -88,11 +102,19 @@ private fun MiniChatOverlayDialog(
     var messages by remember { mutableStateOf(store.loadMessages().takeLast(6)) }
     var input by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
+    var voiceError by remember { mutableStateOf<String?>(null) }
     val isListening by voiceManager.isListening.collectAsState()
+
+    LaunchedEffect(messages.size) {
+        if (messages.isNotEmpty()) {
+            listState.animateScrollToItem(messages.size - 1)
+        }
+    }
 
     fun sendQuickMessage(rawText: String, fromVoice: Boolean = false) {
         val text = rawText.trim()
         if (text.isEmpty() || sending) return
+        voiceError = null
         sending = true
         val userMsg = ChatMessage(
             id = UUID.randomUUID().toString(),
@@ -134,7 +156,7 @@ private fun MiniChatOverlayDialog(
             messages = updatedList.takeLast(6)
 
             var updatedMemories = existingMemories
-            var savedMemory = turn.extractedMemoryFact?.let { fact ->
+            val savedMemory = turn.extractedMemoryFact?.let { fact ->
                 val merge = MemoryManager.mergeMemory(
                     existing = existingMemories,
                     fact = fact,
@@ -190,13 +212,24 @@ private fun MiniChatOverlayDialog(
         }
     }
 
+    fun submitCurrentInput() {
+        val text = input.trim()
+        if (text.isNotEmpty() && !sending) {
+            input = ""
+            sendQuickMessage(text)
+        }
+    }
+
     val micPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) {
+            voiceError = null
             voiceManager.startListening(
                 localeTag = settings.voiceLocale,
                 onResult = { spoken -> sendQuickMessage(spoken, fromVoice = true) },
-                onError = {},
+                onError = { err -> voiceError = "$err. Try speaking again or type your message." },
             )
+        } else {
+            voiceError = "Microphone permission denied. Enable it in Settings or type your message."
         }
     }
 
@@ -207,6 +240,8 @@ private fun MiniChatOverlayDialog(
             .clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
+                onClickLabel = "Close quick chat",
+                role = Role.Button,
                 onClick = onDismiss,
             ),
         contentAlignment = Alignment.BottomCenter,
@@ -217,12 +252,12 @@ private fun MiniChatOverlayDialog(
             tonalElevation = 8.dp,
             modifier = Modifier
                 .fillMaxWidth()
+                .imePadding()
+                .navigationBarsPadding()
                 .heightIn(min = 260.dp, max = 440.dp)
-                .clickable(
-                    indication = null,
-                    interactionSource = remember { MutableInteractionSource() },
-                    onClick = {},
-                ),
+                .pointerInput(Unit) {
+                    detectTapGestures { /* Consume taps on sheet without exposing clickable semantics */ }
+                },
         ) {
             Column(
                 modifier = Modifier
@@ -238,13 +273,16 @@ private fun MiniChatOverlayDialog(
                         text = "${petState.petName} Quick Chat ${petState.emotions.primaryEmotion.emoji}",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
                     )
                     Row {
                         IconButton(onClick = onExpandFullApp) {
                             Icon(Icons.Default.OpenInFull, contentDescription = "Open Full App")
                         }
                         IconButton(onClick = onDismiss) {
-                            Icon(Icons.Default.Close, contentDescription = "Close")
+                            Icon(Icons.Default.Close, contentDescription = "Close Quick Chat")
                         }
                     }
                 }
@@ -253,6 +291,7 @@ private fun MiniChatOverlayDialog(
                 Spacer(Modifier.height(6.dp))
 
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxWidth(),
@@ -263,7 +302,7 @@ private fun MiniChatOverlayDialog(
                             Text(
                                 text = "Send a quick message or tap the mic to talk with ${petState.petName}! ✨",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.secondary,
+                                color = colors.textMuted,
                             )
                         }
                     }
@@ -280,13 +319,23 @@ private fun MiniChatOverlayDialog(
                             ) {
                                 Text(
                                     text = msg.content,
-                                    color = if (isUser) Color.White else MochiColors.TextPrimary,
+                                    color = if (isUser) MaterialTheme.colorScheme.onPrimary else colors.textPrimary,
                                     style = MaterialTheme.typography.bodyMedium,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
                                 )
                             }
                         }
                     }
+                }
+
+                voiceError?.let { err ->
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = err,
+                        color = colors.error,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
                 }
 
                 Spacer(Modifier.height(8.dp))
@@ -306,10 +355,13 @@ private fun MiniChatOverlayDialog(
                                     Manifest.permission.RECORD_AUDIO,
                                 ) == PackageManager.PERMISSION_GRANTED
                                 if (hasPerm) {
+                                    voiceError = null
                                     voiceManager.startListening(
                                         localeTag = settings.voiceLocale,
                                         onResult = { spoken -> sendQuickMessage(spoken, fromVoice = true) },
-                                        onError = {},
+                                        onError = { err ->
+                                            voiceError = "$err. Try speaking again or type your message."
+                                        },
                                     )
                                 } else {
                                     micPermLauncher.launch(Manifest.permission.RECORD_AUDIO)
@@ -319,28 +371,38 @@ private fun MiniChatOverlayDialog(
                     ) {
                         Icon(
                             imageVector = if (isListening) Icons.Default.Stop else Icons.Default.Mic,
-                            contentDescription = "Voice input",
-                            tint = if (isListening) MochiColors.Error else MochiColors.Primary,
+                            contentDescription = if (isListening) "Stop listening" else "Voice input",
+                            tint = if (isListening) colors.error else colors.primary,
                         )
                     }
                     OutlinedTextField(
                         value = input,
                         onValueChange = { input = it },
-                        placeholder = { Text(if (isListening) "Listening..." else "Say something to ${petState.petName}...") },
-                        modifier = Modifier.weight(1f),
+                        placeholder = {
+                            Text(if (isListening) "Listening…" else "Say something to ${petState.petName}…")
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .semantics { contentDescription = "Message ${petState.petName}" },
                         singleLine = true,
                         enabled = !sending,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                        keyboardActions = KeyboardActions(onSend = { submitCurrentInput() }),
                     )
                     Spacer(Modifier.width(6.dp))
                     IconButton(
                         enabled = !sending && input.isNotBlank(),
-                        onClick = {
-                            val text = input.trim()
-                            input = ""
-                            sendQuickMessage(text)
-                        },
+                        onClick = { submitCurrentInput() },
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send")
+                        if (sending) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp,
+                                color = colors.primary,
+                            )
+                        } else {
+                            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send Message")
+                        }
                     }
                 }
             }

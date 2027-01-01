@@ -13,9 +13,14 @@ import androidx.compose.material.icons.automirrored.filled.Chat
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -26,7 +31,7 @@ import com.mochipet.ui.packs.PacksScreen
 import com.mochipet.ui.progress.GrowthScreen
 import com.mochipet.ui.settings.SettingsScreen
 import com.mochipet.ui.theme.MochiAppTheme
-import com.mochipet.ui.theme.MochiColors
+import com.mochipet.ui.theme.MochiTheme
 import com.mochipet.viewmodel.MochiViewModel
 
 class MainActivity : ComponentActivity() {
@@ -49,9 +54,10 @@ fun MochiMainScreen(
 ) {
     val context = LocalContext.current
     val state by vm.uiState.collectAsState()
+    val colors = MochiTheme.colors
 
-    var selectedTab by remember { mutableIntStateOf(initialTab) }
-    var showAccountDialog by remember { mutableStateOf(false) }
+    var selectedTab by rememberSaveable { mutableIntStateOf(initialTab) }
+    var showAccountDialog by rememberSaveable { mutableStateOf(false) }
 
     val audioPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
@@ -115,11 +121,18 @@ fun MochiMainScreen(
             TopAppBar(
                 title = {
                     Column {
-                        Text("${state.petState.petName} AI Pet 🐾", fontWeight = FontWeight.Bold)
+                        Text(
+                            text = "${state.petState.petName} AI Pet 🐾",
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                         Text(
                             text = "${state.petState.emotions.primaryEmotion.emoji} ${state.petState.emotions.primaryEmotion.label} • Lv.${state.petState.level}",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MochiColors.TextMuted,
+                            style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                            color = colors.textMuted,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                 },
@@ -128,11 +141,14 @@ fun MochiMainScreen(
                         Icon(
                             imageVector = if (state.authUser != null) Icons.Default.CloudDone else Icons.Default.AccountCircle,
                             contentDescription = "Firebase Account",
-                            tint = if (state.authUser != null) MochiColors.Success else MochiColors.Primary,
+                            tint = if (state.authUser != null) colors.success else colors.primary,
                         )
                     }
-                    IconButton(onClick = { vm.triggerSyncNow() }) {
-                        Icon(Icons.Default.Sync, contentDescription = "Sync")
+                    IconButton(
+                        onClick = { vm.triggerSyncNow() },
+                        enabled = !state.authBusy,
+                    ) {
+                        Icon(Icons.Default.Sync, contentDescription = "Sync Now")
                     }
                 },
             )
@@ -179,12 +195,14 @@ fun MochiMainScreen(
         ) {
             state.rewardBanner?.let { reward ->
                 Surface(
-                    color = MochiColors.Primary.copy(alpha = 0.14f),
-                    modifier = Modifier.fillMaxWidth(),
+                    color = colors.primary.copy(alpha = 0.14f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { liveRegion = LiveRegionMode.Polite },
                 ) {
                     Text(
                         text = reward,
-                        color = MochiColors.Primary,
+                        color = colors.primary,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp),
                         style = MaterialTheme.typography.bodySmall,
@@ -194,14 +212,16 @@ fun MochiMainScreen(
 
             state.statusBanner?.let { banner ->
                 val bannerColor = when {
-                    banner.contains("error", ignoreCase = true) || banner.contains("failed", ignoreCase = true) -> MochiColors.Error
-                    banner.contains("offline", ignoreCase = true) || banner.contains("permission", ignoreCase = true) || banner.contains("paused", ignoreCase = true) -> MochiColors.Warning
-                    banner.contains("saved", ignoreCase = true) || banner.contains("synced", ignoreCase = true) || banner.contains("connected", ignoreCase = true) || banner.contains("enabled", ignoreCase = true) -> MochiColors.Success
-                    else -> MochiColors.TextPrimary
+                    banner.contains("error", ignoreCase = true) || banner.contains("failed", ignoreCase = true) -> colors.error
+                    banner.contains("offline", ignoreCase = true) || banner.contains("permission", ignoreCase = true) || banner.contains("paused", ignoreCase = true) -> colors.warning
+                    banner.contains("saved", ignoreCase = true) || banner.contains("synced", ignoreCase = true) || banner.contains("connected", ignoreCase = true) || banner.contains("enabled", ignoreCase = true) -> colors.success
+                    else -> colors.textPrimary
                 }
                 Surface(
-                    color = MochiColors.SurfaceSoft,
-                    modifier = Modifier.fillMaxWidth(),
+                    color = colors.surfaceSoft,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { liveRegion = LiveRegionMode.Polite },
                 ) {
                     Text(
                         text = banner,

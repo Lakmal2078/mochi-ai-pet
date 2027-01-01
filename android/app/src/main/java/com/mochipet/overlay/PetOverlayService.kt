@@ -23,13 +23,16 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.view.accessibility.AccessibilityManager
+import android.widget.Button
 import android.widget.LinearLayout
-import android.widget.TextView
 import androidx.core.app.NotificationCompat
+import com.mochipet.ui.theme.isReducedMotionEnabled
 import com.mochipet.MainActivity
 import com.mochipet.MiniChatActivity
 import com.mochipet.MochiApplication
@@ -184,6 +187,7 @@ class PetOverlayService : Service() {
     private var overlayView: FloatingPetView? = null
     private var layoutParams: WindowManager.LayoutParams? = null
     private var quickMenuView: View? = null
+    private val quickMenuDismissRunnable = Runnable { dismissQuickMenu() }
     private val handler = Handler(Looper.getMainLooper())
     private var isRunningLoop = false
 
@@ -646,23 +650,31 @@ class PetOverlayService : Service() {
         }
 
         val items = listOf(
-            activePack.specialAction.emoji to { dispatchTrigger(ActivityTrigger.SPECIAL) },
-            "🍙" to { dispatchTrigger(ActivityTrigger.FEED) },
-            "🎾" to { dispatchTrigger(ActivityTrigger.PLAY) },
-            "💻" to { dispatchTrigger(ActivityTrigger.WORK) },
-            "💤" to { dispatchTrigger(ActivityTrigger.SLEEP) },
-            "🐾" to { cycleToNextPet() },
-            "💬" to { openMiniChat() },
-            "✕" to { /* dismiss only */ },
+            Triple(activePack.specialAction.emoji, activePack.specialAction.label) { dispatchTrigger(ActivityTrigger.SPECIAL) },
+            Triple("🍙", "Feed companion") { dispatchTrigger(ActivityTrigger.FEED) },
+            Triple("🎾", "Play with companion") { dispatchTrigger(ActivityTrigger.PLAY) },
+            Triple("💻", "Work with companion") { dispatchTrigger(ActivityTrigger.WORK) },
+            Triple("💤", "Let companion rest") { dispatchTrigger(ActivityTrigger.SLEEP) },
+            Triple("🐾", "Switch companion pack") { cycleToNextPet() },
+            Triple("💬", "Open quick chat") { openMiniChat() },
+            Triple("✕", "Close care menu") { /* dismiss only */ },
         )
 
-        items.forEach { (label, action) ->
-            val btn = TextView(this).apply {
-                text = label
+        val minTouchPx = (48 * density).toInt()
+        items.forEach { (emoji, label, action) ->
+            val btn = Button(this).apply {
+                text = emoji
+                contentDescription = label
                 textSize = 18f
                 setTextColor(Color.parseColor("#493642"))
-                val p = (7 * density).toInt()
-                setPadding(p, (4 * density).toInt(), p, (4 * density).toInt())
+                background = null
+                isAllCaps = false
+                minWidth = minTouchPx
+                minimumWidth = minTouchPx
+                minHeight = minTouchPx
+                minimumHeight = minTouchPx
+                gravity = Gravity.CENTER
+                setPadding(0, 0, 0, 0)
                 setOnClickListener {
                     dismissQuickMenu()
                     action()
@@ -674,8 +686,8 @@ class PetOverlayService : Service() {
         val dm = resources.displayMetrics
         val menuW = WindowManager.LayoutParams.WRAP_CONTENT
         val menuH = WindowManager.LayoutParams.WRAP_CONTENT
-        val approxWidth = (280 * density).toInt()
-        val approxHeight = (54 * density).toInt()
+        val approxWidth = (items.size * minTouchPx + (16 * density).toInt()).coerceAtMost(dm.widthPixels - 24)
+        val approxHeight = minTouchPx + (12 * density).toInt()
         val petSizePx = computePetSizePx()
         val petTopY = anchor.y + anchor.height - petSizePx
         val targetX = (anchor.x + (anchor.width - approxWidth) / 2).coerceIn(12, (dm.widthPixels - approxWidth - 12).coerceAtLeast(12))
@@ -711,10 +723,21 @@ class PetOverlayService : Service() {
 
         quickMenuView = strip
         runCatching { windowManager.addView(strip, menuParams) }
-        handler.postDelayed({ dismissQuickMenu() }, 6_000L)
+        val dismissTimeoutMs = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val am = getSystemService(AccessibilityManager::class.java)
+            am?.getRecommendedTimeoutMillis(
+                6_000,
+                AccessibilityManager.FLAG_CONTENT_ICONS or AccessibilityManager.FLAG_CONTENT_CONTROLS,
+            )?.toLong() ?: 6_000L
+        } else {
+            6_000L
+        }
+        handler.removeCallbacks(quickMenuDismissRunnable)
+        handler.postDelayed(quickMenuDismissRunnable, dismissTimeoutMs)
     }
 
     private fun dismissQuickMenu() {
+        handler.removeCallbacks(quickMenuDismissRunnable)
         quickMenuView?.let { v ->
             runCatching { windowManager.removeView(v) }
         }
@@ -840,13 +863,18 @@ private class FloatingPetView(
     }
     private val bubbleTextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.parseColor("#493642")
-        textSize = 12.5f * resources.displayMetrics.density
+        textSize = TypedValue.applyDimension(
+            TypedValue.COMPLEX_UNIT_SP,
+            12.5f,
+            resources.displayMetrics,
+        )
     }
     private val tailPath = Path()
     private val bubbleRect = RectF()
     private val dstRect = Rect()
 
     init {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_YES
         reloadPet()
     }
 
@@ -873,6 +901,7 @@ private class FloatingPetView(
         val state = petStore.loadState()
         activePack = petStore.getPetPack(state.activePetId)
         renderer = SpriteSheetRenderer.loadForPet(context, activePack.id)
+        contentDescription = "${state.petName} floating companion. Double tap for chat, long press for care menu."
         bubbleBorderPaint.color = runCatching { Color.parseColor(activePack.themeColor) }
             .getOrDefault(Color.parseColor("#F2B8C1"))
         currentAction = SpriteSheetMath.actionForMood(state.mood)
@@ -955,8 +984,13 @@ private class FloatingPetView(
     }
 
     fun tick() {
+        val reducedMotion = isReducedMotionEnabled(context)
         tickCounter++
-        frameIndex++
+        if (reducedMotion) {
+            frameIndex = 0
+        } else {
+            frameIndex++
+        }
 
         if (bubbleTicks > 0) {
             bubbleTicks--
@@ -980,7 +1014,7 @@ private class FloatingPetView(
             if (reactionTicks == 0) {
                 currentAction = PetAction.IDLE
             }
-        } else if (petStore.loadSettings().autoWalk) {
+        } else if (!reducedMotion && petStore.loadSettings().autoWalk) {
             val cycle = tickCounter % 110
             if (cycle in 65..92) {
                 currentAction = if (walkDir > 0) PetAction.WALK_RIGHT else PetAction.WALK_LEFT

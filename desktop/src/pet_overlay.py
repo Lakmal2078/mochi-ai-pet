@@ -71,6 +71,8 @@ class DesktopPetOverlay(QWidget):
 
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_NoSystemBackground)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.setAccessibleName(f"{self.settings.pet_name} AI Pet")
         self.setWindowTitle(f"{self.settings.pet_name} AI Pet")
 
         self.sync = HybridSyncClient(self.settings)
@@ -86,8 +88,10 @@ class DesktopPetOverlay(QWidget):
         self.bubble_h = 0
         self.reaction_ticks = 0
         self.drag_offset = None
+        self.animation_paused = False
         self.chat_win = None
         self.tray_icon = None
+        self.toggle_vis_action = None
 
         self._load_active_pet()
         self._apply_scale()
@@ -109,13 +113,19 @@ class DesktopPetOverlay(QWidget):
         tray.setToolTip(f"{self.settings.pet_name} AI Pet")
         menu = QMenu()
         menu.addAction("Open Chat & Settings", self._chat_dialog)
-        menu.addAction("Show / Hide Pet", lambda: self.setVisible(not self.isVisible()))
+        self.toggle_vis_action = menu.addAction("Hide Pet", self._toggle_visibility)
         menu.addAction("Cloud Sync Now", self._sync_now)
         menu.addSeparator()
         menu.addAction("Quit", self.close)
         tray.setContextMenu(menu)
         tray.show()
         self.tray_icon = tray
+
+    def _toggle_visibility(self) -> None:
+        next_visible = not self.isVisible()
+        self.setVisible(next_visible)
+        if self.toggle_vis_action is not None:
+            self.toggle_vis_action.setText("Hide Pet" if next_visible else "Show Pet")
 
     def _sync_now(self) -> None:
         self.sync.push_offline_messages()
@@ -204,13 +214,16 @@ class DesktopPetOverlay(QWidget):
             self.pixmap = QPixmap(str(pack.spritesheet_path))
 
     def _tick(self) -> None:
-        self.frame += 1
-        self.tick_counter += 1
         if self.bubble_ticks > 0:
             self.bubble_ticks -= 1
             if self.bubble_ticks == 0:
                 self.bubble = ""
                 self._update_window_for_bubble()
+        if self.animation_paused:
+            self.update()
+            return
+        self.frame += 1
+        self.tick_counter += 1
         if self.reaction_ticks > 0:
             self.reaction_ticks -= 1
             if self.reaction_ticks == 0:
@@ -301,6 +314,34 @@ class DesktopPetOverlay(QWidget):
     def mouseDoubleClickEvent(self, event) -> None:
         self._chat_dialog()
 
+    def keyPressEvent(self, event) -> None:
+        key = event.key()
+        step = 16
+        sw, sh = self._screen_size()
+        if key in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space):
+            self._chat_dialog()
+        elif key in (Qt.Key.Key_M, Qt.Key.Key_Menu):
+            self._show_menu(self.mapToGlobal(self.rect().center()))
+        elif key == Qt.Key.Key_Left:
+            cx, cy = clamp_desktop_position(self.x() - step, self.y(), self.width(), self.height(), sw, sh)
+            self.move(cx, cy)
+        elif key == Qt.Key.Key_Right:
+            cx, cy = clamp_desktop_position(self.x() + step, self.y(), self.width(), self.height(), sw, sh)
+            self.move(cx, cy)
+        elif key == Qt.Key.Key_Up:
+            cx, cy = clamp_desktop_position(self.x(), self.y() - step, self.width(), self.height(), sw, sh)
+            self.move(cx, cy)
+        elif key == Qt.Key.Key_Down:
+            cx, cy = clamp_desktop_position(self.x(), self.y() + step, self.width(), self.height(), sw, sh)
+            self.move(cx, cy)
+        elif key == Qt.Key.Key_P:
+            self.animation_paused = not self.animation_paused
+            self.say("Animation paused" if self.animation_paused else "Animation resumed ✨", action="idle")
+        elif key == Qt.Key.Key_Escape:
+            self._toggle_visibility()
+        else:
+            super().keyPressEvent(event)
+
     def _chat_dialog(self) -> None:
         if self.chat_win is None:
             self.chat_win = MochiChatSettingsWindow(
@@ -318,7 +359,8 @@ class DesktopPetOverlay(QWidget):
         menu = QMenu()
         chat_act = menu.addAction(f"Talk to {self.settings.pet_name}")
         sync_act = menu.addAction("Cloud Sync Now")
-        walk_act = menu.addAction(f"Auto-Walk: {'ON' if self.settings.auto_walk else 'OFF'}")
+        walk_act = menu.addAction(f"Auto-Walk: {'On' if self.settings.auto_walk else 'Off'}")
+        anim_act = menu.addAction("Resume Animation" if self.animation_paused else "Pause Animation")
         scale_menu = menu.addMenu("Scale")
         scale_actions = {scale_menu.addAction(f"{s}x"): s for s in (0.8, 1.0, 1.3, 1.5)}
         pet_menu = menu.addMenu("Switch Pet Pack")
@@ -335,6 +377,9 @@ class DesktopPetOverlay(QWidget):
             self.settings.auto_walk = not self.settings.auto_walk
             save_settings(self.settings)
             self.say("Auto-walk ON 🐾" if self.settings.auto_walk else "Staying still!", action="idle")
+        elif chosen == anim_act:
+            self.animation_paused = not self.animation_paused
+            self.say("Animation paused" if self.animation_paused else "Animation resumed ✨", action="idle")
         elif chosen in scale_actions:
             self.settings.scale = scale_actions[chosen]
             save_settings(self.settings)
