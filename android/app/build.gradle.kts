@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     id("com.android.application")
@@ -20,9 +21,41 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    val localProps = Properties().apply {
+        val f = rootProject.file("local.properties")
+        if (f.exists()) f.inputStream().use { load(it) }
+    }
+    val releaseStoreFilePath = localProps.getProperty("MOCHI_STORE_FILE")
+        ?: System.getenv("MOCHI_STORE_FILE")
+    val releaseStorePassword = localProps.getProperty("MOCHI_STORE_PASSWORD")
+        ?: System.getenv("MOCHI_STORE_PASSWORD")
+    val releaseKeyAlias = localProps.getProperty("MOCHI_KEY_ALIAS")
+        ?: System.getenv("MOCHI_KEY_ALIAS")
+    val releaseKeyPassword = localProps.getProperty("MOCHI_KEY_PASSWORD")
+        ?: System.getenv("MOCHI_KEY_PASSWORD")
+
+    signingConfigs {
+        if (!releaseStoreFilePath.isNullOrBlank() &&
+            !releaseStorePassword.isNullOrBlank() &&
+            !releaseKeyAlias.isNullOrBlank() &&
+            !releaseKeyPassword.isNullOrBlank()
+        ) {
+            create("release") {
+                storeFile = file(releaseStoreFilePath)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
+            signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }
 

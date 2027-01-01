@@ -22,6 +22,14 @@
           }
         },
         {
+          "client_id": "631528244696-sb1sr23t28cfh7nkdbb2blefa3mqdpst.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.mochipet",
+            "certificate_hash": "b5da00ed7a2f4fd5d2493333ff553c1514355e78"
+          }
+        },
+        {
           "client_id": "631528244696-hm9rtpj5lpjk8b2lqk0q5hc1otg81h1n.apps.googleusercontent.com",
           "client_type": 3
         }
