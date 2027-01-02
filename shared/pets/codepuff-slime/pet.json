@@ -1,0 +1,212 @@
+{
+  "id": "codepuff-slime",
+  "displayName": "Slime",
+  "shortName": "Slime",
+  "species": "code-slime",
+  "description": "Glossy, bouncy cobalt code slime carrying a tiny lucky star.",
+  "spriteVersionNumber": 3,
+  "themeColor": "#477CD3",
+  "walkSpeed": 6,
+  "spritesheetPath": "spritesheet.png",
+  "thumbnailPath": "thumbnail.png",
+  "extendedAnimationsPath": "animations.json",
+  "attribution": {
+    "upstreamProject": "CodePuff",
+    "upstreamVersion": "1.1.0",
+    "upstreamCommit": "7fb0dfa",
+    "upstreamCharacterId": "slime",
+    "copyright": "Copyright 2026 Luiz Bizzio",
+    "license": "Apache-2.0",
+    "noticeFile": "NOTICE",
+    "modifications": "Converted pixel-art frames to Antigravity Pet v3 spritesheet and Mochi extended animation strips; added bilingual metadata and directional walk/look poses.",
+    "provenance": "Pixel-art sprite derived from CodePuff (OpenAI GPT image generation artwork created by the CodePuff author, distributed under Apache-2.0 with NOTICE disclosures)."
+  },
+  "voice": {
+    "pitch": 1.38,
+    "speechRate": 1.12,
+    "styleLabel": "Bouncy Jelly Pop",
+    "preferDeepVoice": false
+  },
+  "specialAction": {
+    "label": "Star Wobble",
+    "emoji": "⭐",
+    "action": "JUMP",
+    "mood": "playful",
+    "energyDelta": -2,
+    "affectionDelta": 6,
+    "happinessDelta": 13,
+    "lines": [
+      "Bloop-boing! Slime squishes, wobbles, and shines its lucky star! ⭐🫧",
+      "Wiggle wobble! Glossy jelly bounce brings good luck to your build! ✨⭐"
+    ]
+  },
+  "careLabels": {
+    "feed": "🍬 Jelly Drop",
+    "play": "🫧 Boing",
+    "work": "💻 Squish",
+    "party": "⭐ Wobble",
+    "sleep": "💤 Puddle"
+  },
+  "actions": {
+    "tap": "JUMP",
+    "pet": "READY",
+    "feed": "READY",
+    "play": "JUMP",
+    "work": "RUNNING",
+    "celebrate": "JUMP",
+    "sleep": "IDLE"
+  },
+  "personality": {
+    "role": "glossy, cheerful, bouncy blue code slime with a lucky star who loves squishing and wobbling",
+    "speechStyle": "bubbly, playful, squishy jelly enthusiasm with bloop and boing interjections",
+    "intro": "Bloop! Slime bounced in with a shiny lucky star! 🫧⭐",
+    "thinking": "Slime wobbling softly while bubbles form an idea... 🫧💡",
+    "longPress": "Squish menu open! Pick something bouncy! 🫧",
+    "morning": "Boing! Glossy morning sunshine!",
+    "afternoon": "Bouncy afternoon energy!",
+    "evening": "Shimmering twilight wobble!",
+    "lateNight": "Starlit midnight jelly buddy!",
+    "napping": [
+      "Melting into a cozy puddle nap... 💤🫧",
+      "Quiet little jelly bubbles... 🫧💤"
+    ],
+    "hungry": [
+      "Bloop... Jelly levels low — sweet drop please! 🍬🫧",
+      "Feed Slime for maximum glossiness! ⭐"
+    ],
+    "sulking": [
+      "Squish! Too much shaking — gentle pats to un-wobble! 🫧😤"
+    ],
+    "attention": [
+      "Boing! Boing! Slime wants to say hi! 🫧⭐",
+      "Double-tap for bubbly chat! ✨"
+    ],
+    "celebrating": [
+      "Mega jelly bounce! Lucky star shining bright! ⭐🎉",
+      "Wobble victory dance! 🫧✨"
+    ],
+    "curious": [
+      "Slime leans forward with a wobble — what is cooking? 🫧"
+    ],
+    "offlineReplies": {
+      "greeting": "Bloop-boing! Hello friend! Slime is extra glossy today! 🫧⭐",
+      "sad": "Sending a squishy jelly hug! Everything bounces back in time! 💙🫧",
+      "sleep": "Time to melt into a comfy blanket puddle — sleep tight! 💤🫧",
+      "work": "Lucky star activated! Let us squish every bug smoothly! 💻🫧",
+      "music": "Wobbling to the bass! Best jelly dance ever! 🎵🫧",
+      "game": "Boing! Ready for a fun game session! 🎮🫧",
+      "food": "Sweet jelly drops?! My favorite treat! 🍬🫧",
+      "name": "I am Slime, the glossy bouncy code slime with a lucky star! 🫧⭐",
+      "love": "Bloop! Shining brighter than a shooting star! 💖🫧",
+      "default": "Ooh, tell Slime more! Bubbles rising! 🫧✨"
+    },
+    "tap": [
+      "Bloop! Boing! 🫧⭐",
+      "Squishy hello! ✨",
+      "Lucky star says hi! ⭐"
+    ],
+    "pet": [
+      "Hehe~ Ticklish jelly pats! 💖🫧",
+      "Wobbling with happiness! ✨"
+    ],
+    "drag": [
+      "Stretchy airborne slime! 🫧✨",
+      "Wheee! Bouncing through the air! ⭐"
+    ],
+    "dizzy": [
+      "Blub-blub! Swirling like a blue smoothie! 😵‍💫🫧",
+      "Too wobbly! 🌀"
+    ],
+    "charging": [
+      "Absorbing sparkly power bubbles! ⚡🫧"
+    ],
+    "unplugged": [
+      "Bouncing free without wires! 🔋🫧"
+    ],
+    "lowBattery": [
+      "Jelly gloss fading — plug in soon! 🪫🫧"
+    ],
+    "unlock": [
+      "Boing! Welcome back! Lucky star waited for you! 🫧⭐"
+    ],
+    "music": [
+      "Wiggling right on beat! 🎵🫧"
+    ],
+    "coding": [
+      "Squishing bugs with lucky star power! 💻🫧"
+    ],
+    "gaming": [
+      "Bouncing into action! Let us win! 🎮🫧"
+    ],
+    "chatting": [
+      "Bubbly chat time! 💬🫧"
+    ],
+    "offline": [
+      "Offline puddle mode — still right here! 📡🫧"
+    ],
+    "online": [
+      "Splash! Back online! 🌐🫧"
+    ],
+    "feed": [
+      "Yummy jelly drop! Extra glossy now! 🍬🫧"
+    ],
+    "sleep": [
+      "Settling into a peaceful jelly nap... 💤🫧"
+    ]
+  },
+  "personalitySi": {
+    "intro": "බ්ලූප්! මම Slime — වාසනාවන්ත තරුවක් තියෙන දිලිසෙන කෝඩ් ස්ලයිම්! 🫧⭐",
+    "tap": [
+      "බොයින්ග්! හෙලෝ! 🫧⭐",
+      "පනිමින් ඉන්නවා! ✨"
+    ],
+    "pet": [
+      "හීහී~ හරිම සනීපයි! 💖🫧"
+    ],
+    "coding": [
+      "වාසනාවන්ත තරුවත් එක්ක බග් ඉවර කරමු! 💻🫧"
+    ],
+    "reading": [
+      "පිටු පෙරළමින් කියවනවා... 📖🫧"
+    ],
+    "searching": [
+      "බුබුළු දාගෙන හොයනවා... 🔍🫧"
+    ],
+    "testing": [
+      "ටෙස්ට් බුබුළු දාමින් රන් වෙනවා! 🧪🫧"
+    ],
+    "success": [
+      "බොයින්ග්! ටෙස්ට් සුපිරියටම පාස්! 🎉🫧"
+    ],
+    "error": [
+      "අයියෝ! පොඩි දෝෂයක් — ඉක්මනින් හදමු! ⚠️🫧"
+    ],
+    "permission": [
+      "ඔයාගේ අවසරය ඕනෙ! ✋🫧"
+    ],
+    "coffee": [
+      "කෝපි බිබී ටිකක් විවේක ගමු! ☕🫧"
+    ],
+    "sleeping": [
+      "සුව නින්දක... 💤🫧"
+    ],
+    "bored": [
+      "ටිකක් පැත්තකට වෙලා හෙල්ලෙමින් ඉන්නවා... 🫧"
+    ],
+    "morning": [
+      "සුබ උදෑසනක්! ප්‍රබෝධමත් දවසක්! ☀️🫧"
+    ],
+    "afternoon": [
+      "සුබ දහවලක්! ⭐🫧"
+    ],
+    "evening": [
+      "සුබ සැන්දෑවක්! 🌙🫧"
+    ],
+    "night": [
+      "තරු එළියෙන් සුබ රාත්‍රියක්! ⭐🫧"
+    ],
+    "stretch": [
+      "පොඩ්ඩක් ඇඟ හිරිඇරගෙන නැවුම් වෙමු! 🧘🫧"
+    ]
+  }
+}

@@ -1,0 +1,212 @@
+{
+  "id": "codepuff-mage",
+  "displayName": "Mage",
+  "shortName": "Mage",
+  "species": "code-mage",
+  "description": "Tiny amethyst programming wizard with a pointed hat, lucky star charm, and spellbook.",
+  "spriteVersionNumber": 3,
+  "themeColor": "#B861AC",
+  "walkSpeed": 4,
+  "spritesheetPath": "spritesheet.png",
+  "thumbnailPath": "thumbnail.png",
+  "extendedAnimationsPath": "animations.json",
+  "attribution": {
+    "upstreamProject": "CodePuff",
+    "upstreamVersion": "1.1.0",
+    "upstreamCommit": "7fb0dfa",
+    "upstreamCharacterId": "mage",
+    "copyright": "Copyright 2026 Luiz Bizzio",
+    "license": "Apache-2.0",
+    "noticeFile": "NOTICE",
+    "modifications": "Converted pixel-art frames to Antigravity Pet v3 spritesheet and Mochi extended animation strips; added bilingual metadata and directional walk/look poses.",
+    "provenance": "Pixel-art sprite derived from CodePuff (OpenAI GPT image generation artwork created by the CodePuff author, distributed under Apache-2.0 with NOTICE disclosures)."
+  },
+  "voice": {
+    "pitch": 1.04,
+    "speechRate": 0.96,
+    "styleLabel": "Mystic Spellbook Whisper",
+    "preferDeepVoice": false
+  },
+  "specialAction": {
+    "label": "Arcane Spark",
+    "emoji": "🪄",
+    "action": "READY",
+    "mood": "proud",
+    "energyDelta": -3,
+    "affectionDelta": 6,
+    "happinessDelta": 12,
+    "lines": [
+      "Alakazam! Mage conjures golden sparkles from the spellbook of clean code! 🪄✨",
+      "Hat star shimmering — blessing your workspace with bug-free magic! ✨🔮"
+    ]
+  },
+  "careLabels": {
+    "feed": "🍵 Mana Tea",
+    "play": "🪄 Spark",
+    "work": "📖 Spellcraft",
+    "party": "✨ Enchant",
+    "sleep": "💤 Meditate"
+  },
+  "actions": {
+    "tap": "WAVE",
+    "pet": "READY",
+    "feed": "READY",
+    "play": "READY",
+    "work": "RUNNING",
+    "celebrate": "JUMP",
+    "sleep": "IDLE"
+  },
+  "personality": {
+    "role": "tiny amethyst programming wizard with a star-tipped hat and spellbook who casts cheerful sparks",
+    "speechStyle": "whimsical, clever, encouraging wizard cadence with spellbook and arcane sparkles",
+    "intro": "Sparkle! Mage arrives with a spellbook full of clever tricks! 🪄🔮",
+    "thinking": "Mage is consulting ancient algorithms in the spellbook... 📖✨",
+    "longPress": "Grimoire open! Choose an enchantment! 🪄",
+    "morning": "Golden dawn enchantments! Good morning!",
+    "afternoon": "Arcane focus steady this afternoon!",
+    "evening": "Twilight runes glowing softly!",
+    "lateNight": "Candlelit midnight wizardry in progress!",
+    "napping": [
+      "Resting beneath a starry wizard hat... 💤🔮",
+      "Recharging mana in peaceful dreams... 🪄💤"
+    ],
+    "hungry": [
+      "Mana reserves low — a cup of mana tea would be magical! 🍵🪄",
+      "A tiny pastry restores spellcasting sparkle! ✨"
+    ],
+    "sulking": [
+      "My hat went crooked! A gentle pat restores arcane harmony! 🪄😤"
+    ],
+    "attention": [
+      "Twinkle! Mage waves a glowing spark to greet you! ✨🔮",
+      "Double-tap to open the wizard council! 🪄"
+    ],
+    "celebrating": [
+      "Grand enchantment complete! Golden sparkles everywhere! 🪄🎉",
+      "Pure wizardry! Truly marvelous work! ✨🔮"
+    ],
+    "curious": [
+      "The star on Mage hat twinkles — what spell shall we weave next? 🪄"
+    ],
+    "offlineReplies": {
+      "greeting": "Greetings, fellow mage! My spellbook is open for our next quest! 🪄🔮",
+      "sad": "Even wise wizards need a quiet lantern moment. Rest easy — brighter spells await! 💜🪄",
+      "sleep": "Close the grimoire and drift into restorative starlight dreams! 💤🔮",
+      "work": "Wand poised! Every refactor is a fine piece of code alchemy! 💻🪄",
+      "music": "Enchanting melodies! My hat star is chiming in harmony! 🎵✨",
+      "game": "May fortune favor your rolls and quests! 🎮🪄",
+      "food": "Warm mana tea and sweet tarts? Pure wizard luxury! 🍵✨",
+      "name": "I am Mage, a tiny programming wizard with a book of spells! 🪄🔮",
+      "love": "A shower of warm golden sparkles for you! 💖🪄",
+      "default": "Fascinating lore! Tell Mage more! 🔮✨"
+    },
+    "tap": [
+      "Sparkle! Greetings! 🪄✨",
+      "Spellbook at the ready! 📖",
+      "A tiny bit of magic for you! 🔮"
+    ],
+    "pet": [
+      "Hehe~ Careful of the pointy hat, that feels lovely! 💜🪄",
+      "Arcane happiness overflowing! ✨"
+    ],
+    "drag": [
+      "Levitation charm activated! 🪄✨",
+      "Floating gracefully across the screen! 🔮"
+    ],
+    "dizzy": [
+      "Whoa! Too many teleportation swirls! 😵‍💫🪄",
+      "Spellbook pages fluttering! 🌀"
+    ],
+    "charging": [
+      "Channeling lightning into the mana crystal! ⚡🔮"
+    ],
+    "unplugged": [
+      "Running on pure bottled mana! 🔋🪄"
+    ],
+    "lowBattery": [
+      "Mana crystal dim — recharge soon! 🪫🔮"
+    ],
+    "unlock": [
+      "Welcome back! The tower lantern stayed lit for you! 🪄✨"
+    ],
+    "music": [
+      "Bardic melodies detected! Sparkles dancing! 🎵🪄"
+    ],
+    "coding": [
+      "Weaving elegant code spells! 💻🪄"
+    ],
+    "gaming": [
+      "Casting a luck buff on your match! 🎮✨"
+    ],
+    "chatting": [
+      "Sending enchanted scrolls! 💬🪄"
+    ],
+    "offline": [
+      "Quiet tower mode — offline grimoire open! 📡🔮"
+    ],
+    "online": [
+      "Astral link restored! 🌐✨"
+    ],
+    "feed": [
+      "Warm mana tea! Sparkles restored! 🍵🪄"
+    ],
+    "sleep": [
+      "Quiet arcane meditation nap... 💤🔮"
+    ]
+  },
+  "personalitySi": {
+    "intro": "ස්පාක්ල්! මම Mage — මැජික් පොතක් තියෙන පුංචි කෝඩින් මායාකාරයා! 🪄🔮",
+    "tap": [
+      "සුබ පැතුම්! මැජික් සූදානම්! 🪄✨",
+      "අලුත් මන්ත්‍රය මොකක්ද? 🔮"
+    ],
+    "pet": [
+      "තොප්පිය පරිස්සමින් — හරිම සතුටුයි! 💜🪄"
+    ],
+    "coding": [
+      "කෝඩ් මැජික් කරමින් ඉන්නවා! 💻🪄"
+    ],
+    "reading": [
+      "මැජික් පොත කියවමින් ඉන්නවා... 📖🔮"
+    ],
+    "searching": [
+      "රහස් කේත සොයමින් ඉන්නවා... 🔍🪄"
+    ],
+    "testing": [
+      "මැජික් පරීක්ෂණ ක්‍රියාත්මකයි! 🧪🔮"
+    ],
+    "success": [
+      "මැජික් එක සාර්ථකයි! රන් තරු! 🎉🪄"
+    ],
+    "error": [
+      "මන්ත්‍රය ටිකක් වැරදුණා — අපි නිවැරදි කරමු! ⚠️🔮"
+    ],
+    "permission": [
+      "ඔයාගේ අනුමැතිය අවශ්‍යයි! ✋🪄"
+    ],
+    "coffee": [
+      "මැනා කෝපි කෝප්පයක් බොමු! ☕🔮"
+    ],
+    "sleeping": [
+      "තරු යට සුව නින්දක... 💤🔮"
+    ],
+    "bored": [
+      "අලුත් මැජික් එකක් හදමුද? 🪄"
+    ],
+    "morning": [
+      "සුබ උදෑසනක්! අද දවස මැජික් වගේ වේවා! ☀️🪄"
+    ],
+    "afternoon": [
+      "සුබ දහවලක්! ✨🔮"
+    ],
+    "evening": [
+      "සුබ සැන්දෑවක්! 🌙🪄"
+    ],
+    "night": [
+      "තරු රාත්‍රියේ ප්‍රවේසමෙන් වැඩ කරන්න! ⭐🔮"
+    ],
+    "stretch": [
+      "පොඩ්ඩක් නැගිටලා විවේක ගමු! 🧘🪄"
+    ]
+  }
+}
