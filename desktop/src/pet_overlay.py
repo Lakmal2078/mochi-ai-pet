@@ -1,14 +1,24 @@
 from __future__ import annotations
 
+from collections import OrderedDict
 import sys
-from typing import Tuple
+import time
+from pathlib import Path
+from typing import Optional, Tuple
 from PySide6.QtCore import Qt, QTimer, QRect
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPainter, QPen, QPixmap
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon, QWidget
 
+from .activity_monitor import LinuxActivityMonitor
+from .agent_events import AgentEventReducer, AgentEventSpool
 from .chat_window import MochiChatSettingsWindow
-from .config import load_settings, save_settings
-from .sprite_loader import cell_rect, discover_pet_packs
+from .config import DesktopSettings, load_settings, save_settings
+from .pet_state_machine import (
+    ActivityEvent,
+    PetStateMachine,
+    StateSnapshot,
+)
+from .sprite_loader import PetPack, cell_rect, discover_pet_packs
 from .sync_client import HybridSyncClient
 
 
@@ -77,16 +87,26 @@ class DesktopPetOverlay(QWidget):
 
         self.sync = HybridSyncClient(self.settings)
         self.packs = discover_pet_packs()
+        self.active_pack: Optional[PetPack] = None
         self.pixmap = QPixmap()
+        self._strip_cache: OrderedDict[Path, QPixmap] = OrderedDict()
+
+        self.state_machine = PetStateMachine(self.settings.to_state_machine_config())
+        self.activity_monitor = LinuxActivityMonitor()
+        self.agent_spool = AgentEventSpool()
+        self.agent_reducer = AgentEventReducer()
+        self._last_snapshot: StateSnapshot = self.state_machine.evaluate()
+        self._last_os_idle_ms: Optional[int] = None
+
         self.action = "idle"
         self.frame = 0
         self.tick_counter = 0
         self.walk_dir = 1
+        self._is_walking = False
         self.bubble = ""
         self.bubble_ticks = 0
         self.bubble_w = 0
         self.bubble_h = 0
-        self.reaction_ticks = 0
         self.drag_offset = None
         self.animation_paused = False
         self.chat_win = None
@@ -98,21 +118,45 @@ class DesktopPetOverlay(QWidget):
         self._setup_tray()
         self.move(120, 120)
 
+        # Main animation tick (100ms for responsive extended frame durations)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._tick)
-        self.timer.start(130)
+        self.timer.start(100)
+
+        # Agent hook spool poll (500ms, lightweight stat check)
+        self.agent_timer = QTimer(self)
+        self.agent_timer.timeout.connect(self._poll_agent_events)
+        self.agent_timer.start(500)
+
+        # Battery-efficient local activity monitor poll (4s, opt-in)
+        self.activity_timer = QTimer(self)
+        self.activity_timer.timeout.connect(self._poll_local_activity)
+        self.activity_timer.start(4000)
+
         self.show()
+
+    def _monotonic_ms(self) -> int:
+        return int(time.monotonic() * 1000)
+
+    def _get_strip_pixmap(self, path: Path) -> QPixmap:
+        cached = self._strip_cache.get(path)
+        if cached is not None:
+            self._strip_cache.move_to_end(path)
+            return cached
+        pm = QPixmap(str(path))
+        self._strip_cache[path] = pm
+        while len(self._strip_cache) > 10:
+            self._strip_cache.popitem(last=False)
+        return pm
 
     def _setup_tray(self) -> None:
         if not QSystemTrayIcon.isSystemTrayAvailable():
             return
         tray = QSystemTrayIcon(self)
-        if not self.pixmap.isNull():
-            sx, sy, sw, sh = cell_rect("idle", 0, self.pixmap.width(), self.pixmap.height())
-            tray.setIcon(QIcon(self.pixmap.copy(sx, sy, sw, sh)))
+        self._update_tray_icon(tray)
         tray.setToolTip(f"{self.settings.pet_name} AI Pet")
         menu = QMenu()
-        menu.addAction("Open Chat & Settings", self._chat_dialog)
+        menu.addAction("Open Chat, Companions & Settings", self._chat_dialog)
         self.toggle_vis_action = menu.addAction("Hide Pet", self._toggle_visibility)
         menu.addAction("Cloud Sync Now", self._sync_now)
         menu.addSeparator()
@@ -120,6 +164,16 @@ class DesktopPetOverlay(QWidget):
         tray.setContextMenu(menu)
         tray.show()
         self.tray_icon = tray
+
+    def _update_tray_icon(self, tray: Optional[QSystemTrayIcon] = None) -> None:
+        target = tray or self.tray_icon
+        if target is None:
+            return
+        if self.active_pack and self.active_pack.thumbnail_path and self.active_pack.thumbnail_path.exists():
+            target.setIcon(QIcon(str(self.active_pack.thumbnail_path)))
+        elif not self.pixmap.isNull():
+            sx, sy, sw, sh = cell_rect("idle", 0, self.pixmap.width(), self.pixmap.height())
+            target.setIcon(QIcon(self.pixmap.copy(sx, sy, sw, sh)))
 
     def _toggle_visibility(self) -> None:
         next_visible = not self.isVisible()
@@ -140,6 +194,24 @@ class DesktopPetOverlay(QWidget):
 
     def _apply_scale(self) -> None:
         self._update_window_for_bubble()
+
+    def _on_settings_updated(self, updated: DesktopSettings) -> None:
+        self.settings = updated
+        self.packs = discover_pet_packs()
+        self.state_machine.update_config(updated.to_state_machine_config())
+        self._load_active_pet()
+        self._apply_scale()
+        self.setAccessibleName(f"{self.settings.pet_name} AI Pet")
+        self.setWindowTitle(f"{self.settings.pet_name} AI Pet")
+        if self.tray_icon:
+            self.tray_icon.setToolTip(f"{self.settings.pet_name} AI Pet")
+            self._update_tray_icon()
+
+    def _on_clear_privacy_data(self) -> None:
+        self.state_machine.clear_local_activity(now_ms=self._monotonic_ms())
+        self.agent_spool.clear()
+        self._last_os_idle_ms = None
+        self.say("Local activity cleared 🔒", action="idle")
 
     def _update_window_for_bubble(self) -> None:
         pet_w, pet_h = self._pet_size()
@@ -200,18 +272,40 @@ class DesktopPetOverlay(QWidget):
             return (geo.width(), geo.height())
         return (1280, 720)
 
-    def _clamp_to_screen(self) -> None:
-        sw, sh = self._screen_size()
-        nx, ny = clamp_desktop_position(self.x(), self.y(), self.width(), self.height(), sw, sh)
-        if nx != self.x() or ny != self.y():
-            self.move(nx, ny)
-
     def _load_active_pet(self) -> None:
         pack = next((p for p in self.packs if p.id == self.settings.active_pet_id), None)
         if pack is None and self.packs:
             pack = self.packs[0]
         if pack:
+            self.active_pack = pack
             self.pixmap = QPixmap(str(pack.spritesheet_path))
+            self._strip_cache.clear()
+            self._update_tray_icon()
+
+    def _poll_agent_events(self) -> None:
+        if not self.settings.ai_agent_reactions:
+            return
+        now_ms = self._monotonic_ms()
+        events = self.agent_spool.poll_new()
+        for ev in events:
+            act_ev = self.agent_reducer.apply(ev, now_ms=now_ms)
+            if act_ev is not None:
+                self.state_machine.push_event(act_ev, now_ms=now_ms)
+
+    def _poll_local_activity(self) -> None:
+        if not self.settings.smart_activity_reactions:
+            return
+        now_ms = self._monotonic_ms()
+        events, os_idle_ms, lock_change = self.activity_monitor.poll_events(now_ms=now_ms)
+        self._last_os_idle_ms = os_idle_ms
+        if lock_change is not None:
+            self.state_machine.notify_screen_locked(
+                locked=lock_change,
+                hour_of_day=time.localtime().tm_hour,
+                now_ms=now_ms,
+            )
+        for ev in events:
+            self.state_machine.push_event(ev, now_ms=now_ms)
 
     def _tick(self) -> None:
         if self.bubble_ticks > 0:
@@ -219,40 +313,93 @@ class DesktopPetOverlay(QWidget):
             if self.bubble_ticks == 0:
                 self.bubble = ""
                 self._update_window_for_bubble()
-        if self.animation_paused:
+
+        now_ms = self._monotonic_ms()
+        snap = self.state_machine.evaluate(
+            now_ms=now_ms,
+            os_idle_ms=self._last_os_idle_ms,
+            hour_of_day=time.localtime().tm_hour,
+        )
+        self._last_snapshot = snap
+
+        if self.animation_paused or self.settings.animation_mode == "disabled":
+            self._is_walking = False
             self.update()
             return
+
         self.frame += 1
         self.tick_counter += 1
-        if self.reaction_ticks > 0:
-            self.reaction_ticks -= 1
-            if self.reaction_ticks == 0:
-                self.action = "idle"
-        elif self.settings.auto_walk and self.drag_offset is None:
-            cycle = self.tick_counter % 90
-            if 60 <= cycle <= 84:
+
+        # Auto-walk only when idle and in full motion mode
+        can_roam = (
+            self.settings.auto_walk
+            and self.settings.animation_mode == "full"
+            and self.drag_offset is None
+            and snap.state == "idle"
+            and not snap.is_temporary
+        )
+        if can_roam:
+            cycle = self.tick_counter % 110
+            if 70 <= cycle <= 98:
+                self._is_walking = True
                 self.action = "walk_right" if self.walk_dir > 0 else "walk_left"
                 sw, sh = self._screen_size()
-                target_x = self.x() + self.walk_dir * 4
+                step = self.active_pack.walk_speed if self.active_pack else 4
+                target_x = self.x() + self.walk_dir * step
                 clamped_x, clamped_y = clamp_desktop_position(
                     target_x, self.y(), self.width(), self.height(), sw, sh
                 )
                 if clamped_x != target_x:
                     self.walk_dir = -self.walk_dir
                 self.move(clamped_x, clamped_y)
-            elif cycle == 85:
-                self.walk_dir = -self.walk_dir
-                self.action = "idle"
+            else:
+                if cycle == 99:
+                    self.walk_dir = -self.walk_dir
+                self._is_walking = False
+                self.action = snap.v3_action
+        else:
+            self._is_walking = False
+            self.action = snap.v3_action
+
         self.update()
+
+    def _pick_personality_line(self, key: str, fallback: str) -> str:
+        if self.active_pack and self.active_pack.personality:
+            val = self.active_pack.personality.get(key)
+            if isinstance(val, list) and val:
+                return str(val[self.tick_counter % len(val)])
+            if isinstance(val, str) and val.strip():
+                return val.strip()
+        return fallback
 
     def say(self, text: str, action: str = "wave") -> None:
         clean = " ".join(text.split()).strip()
         if len(clean) > 220:
             clean = clean[:219].rstrip() + "…"
         self.bubble = clean
-        self.bubble_ticks = max(38, min(75, 36 + len(clean) // 4))
+        self.bubble_ticks = max(42, min(85, 40 + len(clean) // 4))
+        mapped_state = {
+            "wave": "petted",
+            "jump": "delighted",
+            "ready": "success",
+            "blocked": "error",
+            "needs_input": "permission",
+            "running": "coding",
+        }.get(action, action)
+        now_ms = self._monotonic_ms()
+        if mapped_state in ("petted", "giggle", "delighted", "success", "error", "permission", "coding", "idle"):
+            self.state_machine.push_event(
+                ActivityEvent(
+                    state=mapped_state,
+                    source="interaction",
+                    persistent=False,
+                    duration_ms=2200,
+                    label=clean[:32],
+                    timestamp_ms=now_ms,
+                ),
+                now_ms=now_ms,
+            )
         self.action = action
-        self.reaction_ticks = 16
         self._update_window_for_bubble()
         self.sync.notify_antigravity_pet(action)
         self.update()
@@ -260,7 +407,6 @@ class DesktopPetOverlay(QWidget):
     def paintEvent(self, event) -> None:
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         pet_w, pet_h = self._pet_size()
         pet_x = (self.width() - pet_w) // 2
         pet_y = max(0, self.height() - pet_h)
@@ -272,7 +418,8 @@ class DesktopPetOverlay(QWidget):
             pad_v = int(14 * self.settings.scale)
             bx = (self.width() - self.bubble_w) // 2
             by = max(margin, pet_y - gap - self.bubble_h)
-            p.setPen(QPen(QColor("#f2b8c1"), 1.5))
+            border_hex = self.active_pack.theme_color if self.active_pack else "#f2b8c1"
+            p.setPen(QPen(QColor(border_hex), 1.5))
             p.setBrush(QColor(255, 250, 247, 244))
             p.drawRoundedRect(bx, by, self.bubble_w, self.bubble_h, 14, 14)
             p.setPen(QColor("#493642"))
@@ -289,15 +436,51 @@ class DesktopPetOverlay(QWidget):
                 self.bubble,
             )
 
+        snap = self._last_snapshot
+        use_extended = (
+            not self._is_walking
+            and self.active_pack is not None
+            and self.active_pack.extended_animations is not None
+            and self.active_pack.extended_animations.has_state(snap.state)
+        )
+
+        dst = QRect(pet_x, pet_y, pet_w, pet_h)
+        if use_extended and self.active_pack and self.active_pack.extended_animations:
+            # Crisp nearest-neighbor scaling for pixel-art extended animations
+            p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, False)
+            elapsed = max(0, self._monotonic_ms() - snap.since_ms)
+            reduced = self.animation_paused or snap.reduced_motion
+            strip_path, (sx, sy, sw, sh), _ = self.active_pack.extended_animations.frame_at(
+                snap.state, elapsed_ms=elapsed, reduced_motion=reduced
+            )
+            strip_pm = self._get_strip_pixmap(strip_path)
+            if not strip_pm.isNull():
+                # Keep consistent aspect ratio centered and bottom-anchored inside pet rect
+                scale_factor = min(pet_w / max(1, sw), pet_h / max(1, sh))
+                draw_w = int(sw * scale_factor)
+                draw_h = int(sh * scale_factor)
+                draw_x = pet_x + (pet_w - draw_w) // 2
+                draw_y = pet_y + (pet_h - draw_h)
+                p.drawPixmap(QRect(draw_x, draw_y, draw_w, draw_h), strip_pm, QRect(sx, sy, sw, sh))
+                return
+
         if not self.pixmap.isNull():
-            sx, sy, sw, sh = cell_rect(self.action, self.frame, self.pixmap.width(), self.pixmap.height())
-            dst = QRect(pet_x, pet_y, pet_w, pet_h)
+            is_pixel = self.active_pack.is_pixel_art if self.active_pack else False
+            p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, not is_pixel)
+            v3_frame = 0 if (self.animation_paused or snap.reduced_motion) else self.frame
+            sx, sy, sw, sh = cell_rect(self.action, v3_frame, self.pixmap.width(), self.pixmap.height())
             p.drawPixmap(dst, self.pixmap, QRect(sx, sy, sw, sh))
 
     def mousePressEvent(self, event) -> None:
         if event.button() == Qt.MouseButton.LeftButton:
             self.drag_offset = event.globalPosition().toPoint() - self.frameGeometry().topLeft()
-            self.say("Mrrp! ฅ^•ﻌ•^ฅ", action="jump")
+            snap = self.state_machine.record_user_interaction("pet", now_ms=self._monotonic_ms())
+            self._last_snapshot = snap
+            line = self._pick_personality_line("pet" if snap.state != "petted" else "tap", "Mrrp! ฅ^•ﻌ•^ฅ")
+            self.bubble = line
+            self.bubble_ticks = 48
+            self._update_window_for_bubble()
+            self.update()
         elif event.button() == Qt.MouseButton.RightButton:
             self._show_menu(event.globalPosition().toPoint())
 
@@ -348,7 +531,9 @@ class DesktopPetOverlay(QWidget):
                 settings=self.settings,
                 sync_client=self.sync,
                 on_pet_reply=lambda text, act: self.say(text, action=act),
-                on_settings_changed=lambda _s: self._apply_scale(),
+                on_settings_changed=self._on_settings_updated,
+                on_clear_privacy=self._on_clear_privacy_data,
+                activity_capabilities=self.activity_monitor.capabilities,
                 parent=self,
             )
         self.chat_win.show()
@@ -357,13 +542,14 @@ class DesktopPetOverlay(QWidget):
 
     def _show_menu(self, pos) -> None:
         menu = QMenu()
-        chat_act = menu.addAction(f"Talk to {self.settings.pet_name}")
+        chat_act = menu.addAction(f"Talk & Companions ({self.settings.pet_name})")
         sync_act = menu.addAction("Cloud Sync Now")
         walk_act = menu.addAction(f"Auto-Walk: {'On' if self.settings.auto_walk else 'Off'}")
         anim_act = menu.addAction("Resume Animation" if self.animation_paused else "Pause Animation")
         scale_menu = menu.addMenu("Scale")
         scale_actions = {scale_menu.addAction(f"{s}x"): s for s in (0.8, 1.0, 1.3, 1.5)}
         pet_menu = menu.addMenu("Switch Pet Pack")
+        self.packs = discover_pet_packs()
         pack_actions = {pet_menu.addAction(p.display_name): p for p in self.packs}
         menu.addSeparator()
         quit_act = menu.addAction("Quit")
@@ -388,9 +574,11 @@ class DesktopPetOverlay(QWidget):
         elif chosen in pack_actions:
             selected = pack_actions[chosen]
             self.settings.active_pet_id = selected.id
+            self.settings.pet_name = selected.short_name or selected.display_name
             save_settings(self.settings)
             self._load_active_pet()
-            self.say(f"Hi! I'm {selected.display_name}!", action="wave")
+            intro = selected.personality.get("intro") or f"Hi! I'm {selected.display_name}!"
+            self.say(str(intro), action="wave")
         elif chosen == quit_act:
             self.close()
 
