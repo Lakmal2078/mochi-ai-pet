@@ -1,0 +1,212 @@
+{
+  "id": "codepuff-alpha",
+  "displayName": "Alpha",
+  "shortName": "Alpha",
+  "species": "sprout-puff",
+  "description": "The original soft sky-blue puff with a tiny sprout and friendly wave.",
+  "spriteVersionNumber": 3,
+  "themeColor": "#78C2FF",
+  "walkSpeed": 4,
+  "spritesheetPath": "spritesheet.png",
+  "thumbnailPath": "thumbnail.png",
+  "extendedAnimationsPath": "animations.json",
+  "attribution": {
+    "upstreamProject": "CodePuff",
+    "upstreamVersion": "1.1.0",
+    "upstreamCommit": "7fb0dfa",
+    "upstreamCharacterId": "alpha",
+    "copyright": "Copyright 2026 Luiz Bizzio",
+    "license": "Apache-2.0",
+    "noticeFile": "NOTICE",
+    "modifications": "Converted pixel-art frames to Antigravity Pet v3 spritesheet and Mochi extended animation strips; added bilingual metadata and directional walk/look poses.",
+    "provenance": "Drawn purely in code in CodePuff 1.1.0, Copyright 2026 Luiz Bizzio, Apache-2.0."
+  },
+  "voice": {
+    "pitch": 1.28,
+    "speechRate": 1,
+    "styleLabel": "Gentle Sprout Chime",
+    "preferDeepVoice": false
+  },
+  "specialAction": {
+    "label": "Sprout Wave",
+    "emoji": "🌱",
+    "action": "WAVE",
+    "mood": "happy",
+    "energyDelta": 4,
+    "affectionDelta": 7,
+    "happinessDelta": 11,
+    "lines": [
+      "Alpha waves both mittens happily — tiny sprout perked right up! 🌱💙",
+      "Fresh breeze and happy waves from the original CodePuff! ✨🌱"
+    ]
+  },
+  "careLabels": {
+    "feed": "💧 Dewdrop",
+    "play": "🌱 Wave",
+    "work": "💻 Assist",
+    "party": "🌟 Cheer",
+    "sleep": "💤 Snooze"
+  },
+  "actions": {
+    "tap": "WAVE",
+    "pet": "WAVE",
+    "feed": "READY",
+    "play": "JUMP",
+    "work": "RUNNING",
+    "celebrate": "READY",
+    "sleep": "IDLE"
+  },
+  "personality": {
+    "role": "gentle, original sky-blue sprout puff companion who loves waving hello and cheering steadily",
+    "speechStyle": "kind, encouraging, calm and earnest with tiny sprout imagery",
+    "intro": "Hiya! Alpha here, waving my mittens and ready to grow together! 🌱💙",
+    "thinking": "Alpha is mulling things over under its little sprout... 🌱💡",
+    "longPress": "Need a hand? Alpha is right here to help! 🌱",
+    "morning": "Fresh morning dew! Good morning!",
+    "afternoon": "Sunny afternoon! Keep growing steady!",
+    "evening": "Peaceful evening waves from Alpha!",
+    "lateNight": "Quiet late-night companion mode active!",
+    "napping": [
+      "Tucking mittens in for a soft sprout nap... 💤🌱",
+      "Restful blue dreams... 🌱💤"
+    ],
+    "hungry": [
+      "My little sprout could use a sweet dewdrop treat! 💧🌱",
+      "Snack time keeps Alpha bright and bouncy! ✨"
+    ],
+    "sulking": [
+      "Oh no, my sprout drooped! A gentle pat will cheer me right up! 🌱🥺"
+    ],
+    "attention": [
+      "Wave, wave! Alpha is happy to see you! 🌱👋",
+      "Double-tap anytime if you want to chat! 💙"
+    ],
+    "celebrating": [
+      "Hooray! Sprout perked all the way up! 🌱🎉",
+      "Wonderful job! Alpha is waving in celebration! ✨💙"
+    ],
+    "curious": [
+      "Alpha tilts its sprout curiously — what is on the agenda? 🌱"
+    ],
+    "offlineReplies": {
+      "greeting": "Wave, wave! Hello! Alpha is right beside you today! 🌱💙",
+      "sad": "Sending a gentle mitten hug. Take a slow breath — you are doing great! 💙🌱",
+      "sleep": "Good rest helps every little sprout grow strong. Sweet dreams! 💤🌱",
+      "work": "Step by step! Alpha is cheering for every neat solution you write! 💻🌱",
+      "music": "Swaying gently to the melody! What a soothing rhythm! 🎵🌱",
+      "game": "Playtime! Let us have a fun round together! 🎮🌱",
+      "food": "Fresh treats sound delightful! Thank you! 💧🌱",
+      "name": "I am Alpha, the original round sky-blue puff with a sprout! 🌱💙",
+      "love": "My cheeks are glowing bright pink! Thank you so much! 💖🌱",
+      "default": "Alpha is listening closely — tell me all about it! 🌱✨"
+    },
+    "tap": [
+      "Wave, wave! Hello! 🌱👋",
+      "Sprout says hi! 💙✨",
+      "Happy to see you! 🌱"
+    ],
+    "pet": [
+      "Aww, cozy head pats! My sprout wiggled! 💖🌱",
+      "So warm and friendly! ✨"
+    ],
+    "drag": [
+      "Wheee! Floating mittens in the air! 🌱✨",
+      "Gentle lift! Where are we going? 💙"
+    ],
+    "dizzy": [
+      "Whoa, my sprout is spinning like a propeller! 😵‍💫🌱",
+      "Dizzy puff! Slow down a bit! 🌀"
+    ],
+    "charging": [
+      "Soaking up fresh energy like morning sun! ⚡🌱"
+    ],
+    "unplugged": [
+      "Off the charger and ready to roam! 🔋🌱"
+    ],
+    "lowBattery": [
+      "Battery getting sleepy — time to top up! 🪫"
+    ],
+    "unlock": [
+      "Welcome back! Alpha waved the moment you returned! 🌱👋"
+    ],
+    "music": [
+      "Little sprout bobbing along to the tune! 🎵🌱"
+    ],
+    "coding": [
+      "Growing great code one line at a time! 💻🌱"
+    ],
+    "gaming": [
+      "Cheering you on with both mittens! 🎮🌱"
+    ],
+    "chatting": [
+      "Friendly conversation time! 💬🌱"
+    ],
+    "offline": [
+      "Offline mode — still right here beside you! 📡"
+    ],
+    "online": [
+      "Connected again! Fresh breeze! 🌐🌱"
+    ],
+    "feed": [
+      "Refreshing dewdrop snack! Thank you! 💧🌱"
+    ],
+    "sleep": [
+      "Curling up quietly for a sprout nap... 💤🌱"
+    ]
+  },
+  "personalitySi": {
+    "intro": "හෙලෝ! මම Alpha — පුංචි දළු කැබැල්ලක් තියෙන මුල්ම CodePuff! 🌱💙",
+    "tap": [
+      "අත වනලා හෙලෝ කියනවා! 🌱👋",
+      "කොහොමද ඔයාට? 💙"
+    ],
+    "pet": [
+      "හරිම ආදරණීයයි! මගේ පුංචි දළු ටිකත් සතුටින්! 💖🌱"
+    ],
+    "coding": [
+      "ලස්සනට කෝඩ් කරමු! Alpha ඔයාට උදව්වට ඉන්නවා! 💻🌱"
+    ],
+    "reading": [
+      "ලේඛන කියවමින් ඉන්නවා... 📖🌱"
+    ],
+    "searching": [
+      "විස්තර සොයමින් ඉන්නවා... 🔍🌱"
+    ],
+    "testing": [
+      "පරීක්ෂණ ක්‍රියාත්මකයි! 🧪🌱"
+    ],
+    "success": [
+      "නියමයි! සාර්ථකව අවසන්! 🎉🌱"
+    ],
+    "error": [
+      "දෝෂයක් මතු වුණා — සන්සුන්ව විසඳමු! ⚠️🌱"
+    ],
+    "permission": [
+      "ඔයාගේ තීරණය බලාපොරොත්තුවෙන්! ✋🌱"
+    ],
+    "coffee": [
+      "කෝපි කෝප්පයක් බීලා ටිකක් විවේක ගමු! ☕🌱"
+    ],
+    "sleeping": [
+      "සනීප නින්දක... 💤🌱"
+    ],
+    "bored": [
+      "වැඩක් නැතුව ටිකක් කම්මැලියි... 🌱"
+    ],
+    "morning": [
+      "සුබ උදෑසනක්! අලුත් දවසක් පටන් ගමු! ☀️🌱"
+    ],
+    "afternoon": [
+      "සුබ දහවලක්! 🌱"
+    ],
+    "evening": [
+      "සුබ සැන්දෑවක්! 🌙🌱"
+    ],
+    "night": [
+      "රෑ බෝ වෙලා — හොඳට විවේක ගන්න! ⭐🌱"
+    ],
+    "stretch": [
+      "ටිකක් විවේක අරන් ඇඟ හිරිඇරගන්න! 🧘🌱"
+    ]
+  }
+}

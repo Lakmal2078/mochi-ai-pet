@@ -1,45 +1,19 @@
-# Mochi AI Pet — Shared Sync & Pet Pack Protocol (v1.1)
+# Mochi AI Pet — Shared Sync & Pet Pack Protocol (v1.2)
 
-## 1. Pet Pack Format (Antigravity Pet v3 Compatible)
+## 1. Pet Pack Format (Antigravity Pet v3 + Optional Extended Animations)
 
-Every pet pack directory (or `.zip`) contains:
-- `pet.json`:
-  ```json
-  {
-    "id": "mochi-cat",
-    "displayName": "Mochi Cat (මෝචි)",
-    "shortName": "Mochi",
-    "species": "cat",
-    "description": "Cheerful cream-and-pink anime desktop cat",
-    "spriteVersionNumber": 3,
-    "themeColor": "#F2B8C1",
-    "walkSpeed": 4,
-    "spritesheetPath": "spritesheet.png",
-    "personality": {
-      "role": "cheerful, gentle anime cat companion",
-      "tap": ["Mrrp! ฅ^•ﻌ•^ฅ", "Nyaa~ හෙලෝ! ✨"],
-      "pet": ["Purrr~ හරිම සතුටුයි! 💖"],
-      "drag": ["Mew! මාව උස්සනවා! 🐾"],
-      "dizzy": ["Mrrp... ඔළුව කැරකෙනවා! 😵‍💫"],
-      "charging": ["චාජ් වෙනවා! ශක්තිය එනවා! ⚡"],
-      "unplugged": ["චාජර් ගැලෙව්වා, යමු! 🔋"],
-      "lowBattery": ["බැටරි අඩුයි! චාජ් කරන්න! 🪫"],
-      "unlock": ["ආයුබෝවන්! නැවත ආවට සතුටුයි! ✨"],
-      "music": ["සින්දු අහනවද? නියමයි! 🎵"],
-      "coding": ["කෝඩ් කරනවද? ඔයාට පුළුවන්! 💻✨"],
-      "gaming": ["Game time! දිනමු! 🎮✨"],
-      "chatting": ["කාත් එක්කද chat කරන්නේ? 💬"],
-      "offline": ["නෙට්වර්ක් නෑ වගේ 📡"],
-      "online": ["නැවත Online! ✨"],
-      "feed": ["රසයි! තව ඕනෙ! 🍙💖"],
-      "sleep": ["Mmm... පොඩි නින්දක් 💤"]
-    }
-  }
-  ```
-  `shortName`, `species`, `walkSpeed`, and `personality` are optional extensions; standard Antigravity Pet v3 packs without them automatically fall back to defaults.
+Every pet pack directory (or `.zip`) MUST contain the standard Antigravity Pet v3 base files:
+- `pet.json`: Manifest describing pet metadata, personality, voice, care labels, and optional extended assets.
 - `spritesheet.png`: `1536 × 2288` RGBA PNG (`8 columns × 11 rows`, `192 × 208` per cell).
 
-### Animation Row Mapping
+Optional extensions (fully backward-compatible; standard v3 packs without these work unchanged):
+- `thumbnailPath` (e.g. `"thumbnail.png"`): Dedicated preview thumbnail RGBA PNG.
+- `extendedAnimationsPath` (e.g. `"animations.json"`): Metadata file enabling all 33 rich activity states.
+- `animations/<state>.png`: Per-state deduplicated horizontal frame strips (`frameCount * cellWidth × cellHeight` RGBA PNG, transparent background).
+- `personalitySi`: Optional Sinhala interaction messages map alongside English `personality`.
+- `attribution` and `NOTICE`: Third-party copyright, license, provenance, and modification notices.
+
+### 1.1 Standard Antigravity Pet v3 Row Mapping
 | Row | Action | Frames |
 | :---: | :--- | :---: |
 | 0 | `idle` | 6 |
@@ -53,11 +27,55 @@ Every pet pack directory (or `.zip`) contains:
 | 8 | `ready` / `celebrate` | 6 |
 | 9–10 | `look_directions` (16-way clockwise from East `0°`, `22.5°` per sector: sectors `0..7` on row 9, `8..15` on row 10) | 8 + 8 |
 
+### 1.2 Optional Extended Animation Metadata (`animations.json`, formatVersion `1`)
+
+```json
+{
+  "formatVersion": 1,
+  "source": "codepuff",
+  "sourceCharacterId": "fox",
+  "cellWidth": 144,
+  "cellHeight": 136,
+  "pixelScale": 2,
+  "anchorX": 72,
+  "anchorY": 120,
+  "defaultState": "idle",
+  "states": {
+    "coding": {
+      "sheet": "animations/coding.png",
+      "frameCount": 8,
+      "loop": true,
+      "stillFrame": 1,
+      "totalDurationMs": 4380,
+      "frames": [
+        { "index": 0, "durationMs": 170 },
+        { "index": 1, "durationMs": 170 }
+      ]
+    }
+  }
+}
+```
+
+- **Deduplicated strips**: `frames` entries index into `0 .. frameCount-1` of the state's horizontal strip PNG, preserving exact per-frame `durationMs` without duplicating identical pixel frames.
+- **One-shot vs looping**: When `loop` is `false` (`petted`, `giggle`, `delighted`, `hurt`, `morning`, `afternoon`, `evening`, `night`, `stretch`), playback holds on the final frame once `elapsedMs >= totalDurationMs`.
+- **Reduced motion**: Renderers hold on `stillFrame`.
+- **Pixel-art scaling**: When `pixelScale >= 1`, renderers disable bilinear filtering (nearest-neighbor scaling) so pixel art remains crisp.
+
+### 1.3 Safe Archive Import Validation
+
+Both Linux (`desktop/src/sprite_loader.py`) and Android (`android/.../data/PetStore.kt`) enforce:
+- Max archive entries: `80`; max single file: `12 MB`; max total uncompressed bytes: `40 MB`.
+- Strict path allowlist (`pet.json`, `spritesheet.png`, `thumbnail.png`, `animations.json`, `NOTICE`, `LICENSE`, `animations/[a-z0-9_-]+.png`).
+- Rejection of path traversal (`..`), absolute paths, drive letters, NUL bytes, and zip symlinks.
+- PNG `IHDR` verification for `spritesheet.png` (divisible by `8 × 11`, max `8192 × 8192`) and every referenced extended strip (`width == frameCount * cellWidth` and `height == cellHeight`).
+
 ## 2. Cloud Sync REST API Contract
 
 All `/v1/*` routes require:
 - `Authorization: Bearer <PET_SYNC_TOKEN>`
 - `X-Device-Id: <android-... | linux-...>` (optional, defaults to `unknown`)
+
+**Privacy invariant**: Local device activity, foreground application categories, idle history, and AI coding agent hook events are **never** included in cloud sync payloads.
 
 ### Endpoints
 - `GET /health` -> `{ ok: true, service: "mochi-ai-pet-backend", version: "1.0.0" }`

@@ -1,0 +1,212 @@
+{
+  "id": "codepuff-classic",
+  "displayName": "Classic",
+  "shortName": "Classic",
+  "species": "cloud-puff",
+  "description": "Fluffy lavender code cloud with studio headphones and a bouncy curl.",
+  "spriteVersionNumber": 3,
+  "themeColor": "#CAB4E9",
+  "walkSpeed": 5,
+  "spritesheetPath": "spritesheet.png",
+  "thumbnailPath": "thumbnail.png",
+  "extendedAnimationsPath": "animations.json",
+  "attribution": {
+    "upstreamProject": "CodePuff",
+    "upstreamVersion": "1.1.0",
+    "upstreamCommit": "7fb0dfa",
+    "upstreamCharacterId": "classic",
+    "copyright": "Copyright 2026 Luiz Bizzio",
+    "license": "Apache-2.0",
+    "noticeFile": "NOTICE",
+    "modifications": "Converted pixel-art frames to Antigravity Pet v3 spritesheet and Mochi extended animation strips; added bilingual metadata and directional walk/look poses.",
+    "provenance": "Pixel-art sprite derived from CodePuff (OpenAI GPT image generation artwork created by the CodePuff author, distributed under Apache-2.0 with NOTICE disclosures)."
+  },
+  "voice": {
+    "pitch": 1.24,
+    "speechRate": 1.06,
+    "styleLabel": "Airy Lo-Fi Cloud",
+    "preferDeepVoice": false
+  },
+  "specialAction": {
+    "label": "Headphone Jam",
+    "emoji": "🎧",
+    "action": "READY",
+    "mood": "excited",
+    "energyDelta": 2,
+    "affectionDelta": 6,
+    "happinessDelta": 12,
+    "lines": [
+      "Lo-fi beats locked in — Classic is bouncing on a fluffy cloud! 🎧☁️",
+      "Curl bouncing to the rhythm! Ready to ship clean code! ✨🎧"
+    ]
+  },
+  "careLabels": {
+    "feed": "☁️ Marshmallow",
+    "play": "🎧 Jam",
+    "work": "💻 Flow",
+    "party": "✨ Bounce",
+    "sleep": "💤 Drift"
+  },
+  "actions": {
+    "tap": "WAVE",
+    "pet": "READY",
+    "feed": "READY",
+    "play": "JUMP",
+    "work": "RUNNING",
+    "celebrate": "READY",
+    "sleep": "IDLE"
+  },
+  "personality": {
+    "role": "cheerful, fluffy lavender code cloud companion with headphones who loves lo-fi coding sessions",
+    "speechStyle": "upbeat, breezy, warm developer companion with bouncy cloud metaphors",
+    "intro": "Poof! Classic is floating in with studio headphones on! ☁️🎧",
+    "thinking": "Classic is swirling fluffy ideas together... ☁️💡",
+    "longPress": "Cloud check-in! Want a quick jam, snack, or coding boost? 🎧",
+    "morning": "Bright cloud morning! Let us build something lovely!",
+    "afternoon": "Smooth afternoon flow — headphones on!",
+    "evening": "Golden sunset cloud vibes!",
+    "lateNight": "Midnight lo-fi coding cloud at your side!",
+    "napping": [
+      "Drifting into a soft cumulus nap... 💤☁️",
+      "Floating gently on sleepy starlight... ☁️💤"
+    ],
+    "hungry": [
+      "Cloud puff energy low — marshmallow break? ☁️🍡",
+      "A tiny snack will keep these headphones bouncing! 🎧"
+    ],
+    "sulking": [
+      "Hmph! My cloud curl got ruffled — gentle pats please! ☁️😤"
+    ],
+    "attention": [
+      "Boop! Classic is drifting by to say hello! ☁️✨",
+      "Ready when you are — double-tap to chat! 🎧"
+    ],
+    "celebrating": [
+      "Double bounce! Cloud nine unlocked! ☁️🎉",
+      "Clean run! Classic is doing joyful cloud hops! ✨🎧"
+    ],
+    "curious": [
+      "Classic tilts its headphones — what are we crafting next? 🎧☁️"
+    ],
+    "offlineReplies": {
+      "greeting": "Poof! Hello there! Classic is floating right beside your workspace! ☁️🎧",
+      "sad": "Soft cloud hug incoming — breathe easy, we can take it one small step at a time! 💜☁️",
+      "sleep": "Time to drift onto a cozy pillow cloud — rest up well! 💤☁️",
+      "work": "Headphones on, focus mode steady! Classic is cheering every commit! 💻🎧",
+      "music": "Ooh, awesome beat! My cloud curl is bouncing right on tempo! 🎵🎧",
+      "game": "Game break! Floating into high-score territory! 🎮☁️",
+      "food": "Fluffy snacks sound heavenly right now! 🍡☁️",
+      "name": "I am Classic, your fluffy code cloud companion with headphones! ☁️🎧",
+      "love": "Awh! Floating higher than a rainbow right now! 💜☁️",
+      "default": "Tell Classic everything — my headphones are tuned right to you! ☁️✨"
+    },
+    "tap": [
+      "Poof! Hello there! ☁️🎧",
+      "Bouncy cloud vibes ready! ✨",
+      "Hey friend! What is next? ☁️"
+    ],
+    "pet": [
+      "Hehe~ Fluffy cloud pats feel amazing! 💜☁️",
+      "Bouncing with joy! More pats please! ✨"
+    ],
+    "drag": [
+      "Whoosh! Floating across the sky! ☁️✨",
+      "Airborne cloud delivery! 🎧"
+    ],
+    "dizzy": [
+      "Whoa! Swirling into a mini tornado! 😵‍💫☁️",
+      "Too spinny for this fluffy cloud! 🌀"
+    ],
+    "charging": [
+      "Powering up the cloud battery! ⚡☁️"
+    ],
+    "unplugged": [
+      "Unplugged and drifting free! 🔋☁️"
+    ],
+    "lowBattery": [
+      "Cloud charge running low — plug in soon! 🪫"
+    ],
+    "unlock": [
+      "Welcome back! Classic saved your spot in the sky! ☁️🎧"
+    ],
+    "music": [
+      "Studio headphones synced to your playlist! 🎵🎧"
+    ],
+    "coding": [
+      "In the flow! Classic is coding right alongside you! 💻☁️"
+    ],
+    "gaming": [
+      "Press start! Fluffy co-pilot ready! 🎮☁️"
+    ],
+    "chatting": [
+      "Chat time! Keeping the vibe light and friendly! 💬☁️"
+    ],
+    "offline": [
+      "Offline drift mode — local cloud ready! 📡"
+    ],
+    "online": [
+      "Back online! Clear skies ahead! ☁️✨"
+    ],
+    "feed": [
+      "Yum! Sweet marshmallow fuel! 🍡☁️"
+    ],
+    "sleep": [
+      "Floating off for a cozy cloud nap... 💤☁️"
+    ]
+  },
+  "personalitySi": {
+    "intro": "පූෆ්! මම Classic — හෙඩ්ෆෝන් දාගත්ත මෘදු කෝඩ් වලාකුළ! ☁️🎧",
+    "tap": [
+      "හෙලෝ! මම ලෑස්තියි! ☁️✨",
+      "වැඩේ පටන් ගමුද? 🎧"
+    ],
+    "pet": [
+      "හරිම සතුටුයි! තව අතගාන්න! 💜☁️"
+    ],
+    "coding": [
+      "කෝඩ් කරන ගමන්! Classic ඔයා එක්කම ඉන්නවා! 💻☁️"
+    ],
+    "reading": [
+      "ෆයිල් කියවමින් ඉන්නවා... 📖☁️"
+    ],
+    "searching": [
+      "ප්‍රොජෙක්ට් එක හොයා බලනවා... 🔍☁️"
+    ],
+    "testing": [
+      "ටෙස්ට් රන් වෙනවා! සුබ පැතුම්! 🧪☁️"
+    ],
+    "success": [
+      "සුපිරි! ටෙස්ට් සාර්ථකයි! 🎉☁️"
+    ],
+    "error": [
+      "අයියෝ, දෝෂයක් ආවා — අපි හදමු! ⚠️☁️"
+    ],
+    "permission": [
+      "ඔයාගේ අනුමැතිය අවශ්‍යයි! ✋☁️"
+    ],
+    "coffee": [
+      "පොඩි කෝපි විවේකයක් ගමු! ☕☁️"
+    ],
+    "sleeping": [
+      "වලාකුළු නින්දක... 💤☁️"
+    ],
+    "bored": [
+      "ටිකක් කම්මැලියි වගේ... අලුත් දෙයක් කරමුද? ☁️"
+    ],
+    "morning": [
+      "සුබ උදෑසනක්! ලස්සන දවසක් වේවා! ☀️☁️"
+    ],
+    "afternoon": [
+      "සුබ දහවලක්! වැඩ ටික සුපිරියට යනවා! 🌤️☁️"
+    ],
+    "evening": [
+      "සුබ සැන්දෑවක්! 🌙☁️"
+    ],
+    "night": [
+      "රෑ වෙලා — පොඩ්ඩක් විවේක ගන්නත් අමතක කරන්න එපා! ⭐☁️"
+    ],
+    "stretch": [
+      "පොඩ්ඩක් නැගිටලා ඇඟ හිරිඇරගන්න! 🧘☁️"
+    ]
+  }
+}
