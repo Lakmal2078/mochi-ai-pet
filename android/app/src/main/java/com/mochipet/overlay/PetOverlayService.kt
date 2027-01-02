@@ -19,6 +19,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
@@ -44,8 +45,12 @@ import com.mochipet.firebase.FirestoreRepository
 import com.mochipet.gamification.GamificationAction
 import com.mochipet.gamification.GamificationEngine
 import com.mochipet.model.ActivityTrigger
+import com.mochipet.model.AnimationMode
+import com.mochipet.model.AppSettings
+import com.mochipet.model.ExtendedAnimState
 import com.mochipet.model.PetAction
 import com.mochipet.model.PetPackManifest
+import com.mochipet.sprite.ExtendedSpriteRenderer
 import com.mochipet.sprite.SpriteSheetMath
 import com.mochipet.sprite.SpriteSheetRenderer
 import kotlinx.coroutines.CoroutineScope
@@ -193,16 +198,33 @@ class PetOverlayService : Service() {
 
     private var deviceEventObserver: DeviceEventObserver? = null
     private val cooldownGate = ReactionCooldownGate()
+    private val stateMachine = PetStateMachine(initialNowMs = SystemClock.elapsedRealtime())
+    private val agentReducer = AgentEventBridgeReducer()
     private var reactionSeed = 0
     private var autonomousSeed = 0
     private var lastObservedCategory: AppCategory = AppCategory.OTHER
     private var lastInteractionMs: Long = System.currentTimeMillis()
 
+    private fun buildStateMachineConfig(settings: AppSettings): PetStateMachineConfig {
+        return PetStateMachineConfig(
+            boredAfterMs = settings.idleBoredMinutes * 60_000L,
+            coffeeAfterMs = settings.idleCoffeeMinutes * 60_000L,
+            sleepingAfterMs = settings.idleSleepingMinutes * 60_000L,
+            breakReminderEnabled = settings.breakReminderEnabled,
+            breakReminderMs = settings.breakReminderMinutes * 60_000L,
+            animationMode = settings.animationMode,
+            smartActivityEnabled = settings.appAwareReactions,
+            aiAgentReactionsEnabled = settings.aiAgentReactions,
+        )
+    }
+
     private val tickRunnable = object : Runnable {
         override fun run() {
             if (!isRunningLoop) return
-            overlayView?.tick()
-            handler.postDelayed(this, 130L)
+            val monoNow = SystemClock.elapsedRealtime()
+            val snap = stateMachine.evaluate(monoNow)
+            overlayView?.tick(snap, monoNow)
+            handler.postDelayed(this, 110L)
         }
     }
 
@@ -211,6 +233,7 @@ class PetOverlayService : Service() {
         isServiceRunning = true
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         petStore = PetStore(this)
+        stateMachine.updateConfig(buildStateMachineConfig(petStore.loadSettings()))
         startForeground(NOTIFICATION_ID, buildNotification())
         attachOverlay()
         isRunningLoop = true
@@ -289,22 +312,39 @@ class PetOverlayService : Service() {
                     }
                 }
 
-                // Opt-in foreground app awareness
+                // Opt-in foreground app awareness (persistent context-aware activity states)
                 if (settings.appAwareReactions && AppUsageMonitor.hasUsageAccess(this@PetOverlayService)) {
                     val fg = AppUsageMonitor.detectForegroundApp(this@PetOverlayService)
                     if (fg != null) {
                         val (pkg, isGame) = fg
                         val category = ActivityMapper.classifyPackage(pkg, isGame)
-                        if (category != AppCategory.OTHER && category != lastObservedCategory) {
-                            lastObservedCategory = category
-                            val trigger = ActivityMapper.triggerForAppCategory(category)
-                            if (trigger != null && cooldownGate.shouldFire(trigger, 90_000L, now)) {
-                                handler.post { dispatchTrigger(trigger) }
+                        val extState = ActivityMapper.extendedStateForAppCategory(category)
+                        if (category != AppCategory.OTHER && extState != null) {
+                            val monoNow = SystemClock.elapsedRealtime()
+                            stateMachine.pushEvent(
+                                PetActivityEvent(
+                                    state = extState,
+                                    source = ActivitySource.USER_ACTIVITY,
+                                    persistent = true,
+                                    label = extState.label,
+                                    timestampMs = monoNow,
+                                ),
+                                nowMs = monoNow,
+                            )
+                            if (category != lastObservedCategory) {
+                                lastObservedCategory = category
+                                val trigger = ActivityMapper.triggerForAppCategory(category)
+                                if (trigger != null && cooldownGate.shouldFire(trigger, 90_000L, now)) {
+                                    handler.post { dispatchTrigger(trigger) }
+                                }
                             }
                         } else if (category == AppCategory.OTHER) {
                             lastObservedCategory = AppCategory.OTHER
+                            stateMachine.clearUserActivity()
                         }
                     }
+                } else {
+                    stateMachine.clearUserActivity()
                 }
             }
         }
@@ -380,7 +420,56 @@ class PetOverlayService : Service() {
         val state = petStore.loadState()
         val pack = petStore.getPetPack(state.activePetId)
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
+        val monoNow = SystemClock.elapsedRealtime()
         val outcome = ActivityMapper.reactionFor(trigger, pack, seed = reactionSeed++, hourOfDay = hour)
+        val extState = ActivityMapper.extendedStateForTrigger(trigger, hourOfDay = hour)
+
+        when (trigger) {
+            ActivityTrigger.TAP -> stateMachine.recordUserInteraction("pet", monoNow)
+            ActivityTrigger.PETTING -> {
+                stateMachine.pushEvent(
+                    PetActivityEvent(
+                        state = ExtendedAnimState.DELIGHTED,
+                        source = ActivitySource.INTERACTION,
+                        persistent = false,
+                        durationMs = 2400L,
+                        label = "Delighted",
+                        timestampMs = monoNow,
+                    ),
+                    nowMs = monoNow,
+                )
+            }
+            ActivityTrigger.SHAKE_DIZZY -> stateMachine.recordUserInteraction("hurt", monoNow)
+            ActivityTrigger.SCREEN_UNLOCK -> stateMachine.notifyUserReturned(hour, monoNow)
+            ActivityTrigger.LOW_BATTERY -> stateMachine.pushEvent(
+                PetActivityEvent(ExtendedAnimState.TIRED, ActivitySource.DEVICE, persistent = true, durationMs = 5 * 60_000L, timestampMs = monoNow),
+                nowMs = monoNow,
+            )
+            ActivityTrigger.NETWORK_OFFLINE -> stateMachine.pushEvent(
+                PetActivityEvent(ExtendedAnimState.DISCONNECTED, ActivitySource.DEVICE, persistent = true, durationMs = 60_000L, timestampMs = monoNow),
+                nowMs = monoNow,
+            )
+            ActivityTrigger.APP_CODING,
+            ActivityTrigger.APP_MEDIA,
+            ActivityTrigger.APP_MESSAGING,
+            ActivityTrigger.APP_GAMING,
+            ActivityTrigger.APP_BROWSING,
+            ActivityTrigger.APP_READING -> stateMachine.pushEvent(
+                PetActivityEvent(extState, ActivitySource.USER_ACTIVITY, persistent = true, label = extState.label, timestampMs = monoNow),
+                nowMs = monoNow,
+            )
+            else -> stateMachine.pushEvent(
+                PetActivityEvent(
+                    state = extState,
+                    source = ActivitySource.INTERACTION,
+                    persistent = false,
+                    durationMs = outcome.durationTicks * 110L,
+                    label = extState.label,
+                    timestampMs = monoNow,
+                ),
+                nowMs = monoNow,
+            )
+        }
 
         val nextEmotions = EmotionEngine.applyInteraction(state.emotions, trigger, now)
         val baseUpdated = state.copy(
@@ -404,9 +493,11 @@ class PetOverlayService : Service() {
             totalMemoriesCount = petStore.loadMemories().size,
         ).updatedState
         petStore.saveState(updated)
-        serviceScope.launch {
-            val uid = runCatching { authManager.currentUser?.uid }.getOrNull()
-            if (uid != null) firestoreRepo.pushPetState(uid, updated)
+        if (!ActivityMapper.isLocalOnlyActivityTrigger(trigger)) {
+            serviceScope.launch {
+                val uid = runCatching { authManager.currentUser?.uid }.getOrNull()
+                if (uid != null) firestoreRepo.pushPetState(uid, updated)
+            }
         }
         overlayView?.triggerReaction(outcome.action, outcome.bubble, outcome.durationTicks)
         val settings = petStore.loadSettings()
@@ -426,10 +517,26 @@ class PetOverlayService : Service() {
             }
             ACTION_RELOAD -> {
                 dismissQuickMenu()
+                stateMachine.updateConfig(buildStateMachineConfig(petStore.loadSettings()))
                 applyOverlaySizeAndBounds()
                 overlayView?.reloadPet()
                 configureActivityObservers()
                 updateNotification()
+            }
+            ACTION_CLEAR_ACTIVITY -> {
+                stateMachine.clearLocalActivity(SystemClock.elapsedRealtime())
+                lastObservedCategory = AppCategory.OTHER
+            }
+            ACTION_AGENT_EVENT -> {
+                val rawJson = intent.getStringExtra(EXTRA_AGENT_EVENT_JSON)
+                if (!rawJson.isNullOrBlank() && petStore.loadSettings().aiAgentReactions) {
+                    val monoNow = SystemClock.elapsedRealtime()
+                    val parsed = NormalizedAgentEvent.parseJson(rawJson)
+                    val actEv = parsed?.let { agentReducer.toActivityEvent(it, monoNow) }
+                    if (actEv != null) {
+                        stateMachine.pushEvent(actEv, nowMs = monoNow)
+                    }
+                }
             }
             ACTION_REACT -> {
                 val bubble = intent.getStringExtra(EXTRA_BUBBLE)
@@ -792,9 +899,12 @@ class PetOverlayService : Service() {
         const val ACTION_RELOAD = "com.mochipet.ACTION_RELOAD"
         const val ACTION_REACT = "com.mochipet.ACTION_REACT"
         const val ACTION_TRIGGER = "com.mochipet.ACTION_TRIGGER"
+        const val ACTION_AGENT_EVENT = "com.mochipet.ACTION_AGENT_EVENT"
+        const val ACTION_CLEAR_ACTIVITY = "com.mochipet.ACTION_CLEAR_ACTIVITY"
         const val EXTRA_BUBBLE = "extra_bubble"
         const val EXTRA_PET_ACTION = "extra_pet_action"
         const val EXTRA_ACTIVITY_TRIGGER = "extra_activity_trigger"
+        const val EXTRA_AGENT_EVENT_JSON = "extra_agent_event_json"
 
         @Volatile
         var isServiceRunning: Boolean = false
@@ -812,11 +922,19 @@ private class FloatingPetView(
     private val onGestureTrigger: (ActivityTrigger) -> Unit,
 ) : View(context) {
 
-    private var renderer: SpriteSheetRenderer? = null
+    private var extendedRenderer: ExtendedSpriteRenderer? = null
     private var activePack: PetPackManifest = petStore.getPetPack(petStore.loadState().activePetId)
     private var currentAction: PetAction = PetAction.IDLE
+    private var currentSnapshot: PetStateSnapshot? = null
+    private var lastMonoNowMs: Long = SystemClock.elapsedRealtime()
+    private var isWalking: Boolean = false
     private var frameIndex = 0
     private var reactionTicks = 0
+    private val pixelArtPaint = Paint().apply {
+        isFilterBitmap = false
+        isAntiAlias = false
+    }
+    private val smoothPaint = Paint(Paint.FILTER_BITMAP_FLAG)
     private var bubbleText: String? = null
     private var bubbleLayout: StaticLayout? = null
     private var bubbleTicks = 0
@@ -897,10 +1015,10 @@ private class FloatingPetView(
     }
 
     fun reloadPet() {
-        renderer?.recycle()
+        extendedRenderer?.recycle()
         val state = petStore.loadState()
         activePack = petStore.getPetPack(state.activePetId)
-        renderer = SpriteSheetRenderer.loadForPet(context, activePack.id)
+        extendedRenderer = ExtendedSpriteRenderer.loadForPack(context, activePack)
         contentDescription = "${state.petName} floating companion. Double tap for chat, long press for care menu."
         bubbleBorderPaint.color = runCatching { Color.parseColor(activePack.themeColor) }
             .getOrDefault(Color.parseColor("#F2B8C1"))
@@ -983,10 +1101,14 @@ private class FloatingPetView(
         invalidate()
     }
 
-    fun tick() {
-        val reducedMotion = isReducedMotionEnabled(context)
+    fun tick(snapshot: PetStateSnapshot? = null, monoNowMs: Long = SystemClock.elapsedRealtime()) {
+        currentSnapshot = snapshot
+        lastMonoNowMs = monoNowMs
+        val settings = petStore.loadSettings()
+        val reducedMotion = isReducedMotionEnabled(context) || settings.animationMode != AnimationMode.FULL
+        val animDisabled = settings.animationMode == AnimationMode.DISABLED
         tickCounter++
-        if (reducedMotion) {
+        if (reducedMotion || animDisabled) {
             frameIndex = 0
         } else {
             frameIndex++
@@ -1004,19 +1126,27 @@ private class FloatingPetView(
         }
 
         if (isDragging) {
+            isWalking = false
             currentAction = PetAction.JUMP
             invalidate()
             return
         }
 
+        val snap = snapshot
         if (reactionTicks > 0) {
             reactionTicks--
+            isWalking = false
             if (reactionTicks == 0) {
-                currentAction = PetAction.IDLE
+                currentAction = snap?.v3Action ?: PetAction.IDLE
             }
-        } else if (!reducedMotion && petStore.loadSettings().autoWalk) {
+        } else if (snap != null && snap.state != ExtendedAnimState.IDLE) {
+            // Persistent or temporary non-idle state from state machine (coding, testing, sleeping, coffee, etc.)
+            isWalking = false
+            currentAction = snap.v3Action
+        } else if (!reducedMotion && !animDisabled && settings.autoWalk) {
             val cycle = tickCounter % 110
             if (cycle in 65..92) {
+                isWalking = true
                 currentAction = if (walkDir > 0) PetAction.WALK_RIGHT else PetAction.WALK_LEFT
                 val step = activePack.walkSpeed.coerceIn(2, 9)
                 val hitEdge = onMove(walkDir * step, 0)
@@ -1025,18 +1155,25 @@ private class FloatingPetView(
                     currentAction = if (walkDir > 0) PetAction.WALK_RIGHT else PetAction.WALK_LEFT
                 }
             } else if (cycle == 93) {
+                isWalking = false
                 walkDir = -walkDir
                 currentAction = PetAction.IDLE
                 // Brief curious glance using rows 9-10 when pausing walk
                 lookToward(walkDir.toFloat(), -0.35f, ticks = 10)
+            } else {
+                isWalking = false
+                currentAction = PetAction.IDLE
             }
+        } else {
+            isWalking = false
+            currentAction = snap?.v3Action ?: PetAction.IDLE
         }
         invalidate()
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val r = renderer ?: return
+        val extR = extendedRenderer ?: return
         val density = resources.displayMetrics.density
         val spriteSize = petSizePx.coerceAtMost(minOf(width, height))
         val petLeft = (width - spriteSize) / 2
@@ -1081,13 +1218,28 @@ private class FloatingPetView(
             canvas.restore()
         }
 
-        val src = if (lookTicks > 0 && reactionTicks == 0 && !isDragging) {
-            r.getLookSourceRect(lookDx, lookDy)
-        } else {
-            r.getSourceRect(currentAction, frameIndex)
+        val snap = currentSnapshot
+        val drawFrame = when {
+            lookTicks > 0 && reactionTicks == 0 && !isDragging -> extR.getLookFrame(lookDx, lookDy)
+            isWalking || isDragging -> extR.getV3ActionFrame(currentAction, frameIndex)
+            snap != null && extR.supportsState(snap.state) -> {
+                val elapsed = (lastMonoNowMs - snap.sinceMs).coerceAtLeast(0L)
+                val reduced = isReducedMotionEnabled(context) || snap.reducedMotion
+                extR.getFrame(snap.state, elapsed, frameIndex, reduced)
+            }
+            else -> extR.getV3ActionFrame(currentAction, frameIndex)
+        } ?: return
+
+        val src = drawFrame.sourceRect
+        if (src.width() > 0 && src.height() > 0) {
+            val scale = minOf(spriteSize.toFloat() / src.width(), spriteSize.toFloat() / src.height())
+            val dw = (src.width() * scale).toInt().coerceAtLeast(1)
+            val dh = (src.height() * scale).toInt().coerceAtLeast(1)
+            val left = petLeft + (spriteSize - dw) / 2
+            val top = petTop + (spriteSize - dh)
+            dstRect.set(left, top, left + dw, top + dh)
+            canvas.drawBitmap(drawFrame.bitmap, src, dstRect, if (drawFrame.isPixelArt) pixelArtPaint else smoothPaint)
         }
-        dstRect.set(petLeft, petTop, petLeft + spriteSize, petTop + spriteSize)
-        canvas.drawBitmap(r.rawBitmap(), src, dstRect, null)
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
@@ -1165,7 +1317,7 @@ private class FloatingPetView(
 
     fun release() {
         gestureHandler.removeCallbacks(longPressRunnable)
-        renderer?.recycle()
-        renderer = null
+        extendedRenderer?.recycle()
+        extendedRenderer = null
     }
 }

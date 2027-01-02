@@ -11,6 +11,7 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.Build
 import com.mochipet.model.ActivityTrigger
+import com.mochipet.model.ExtendedAnimState
 import com.mochipet.model.PetAction
 import com.mochipet.model.PetPackManifest
 import kotlin.math.abs
@@ -22,6 +23,7 @@ data class ReactionOutcome(
     val energyDelta: Int = 0,
     val affectionDelta: Int = 0,
     val durationTicks: Int = 18,
+    val extendedState: ExtendedAnimState = ExtendedAnimState.IDLE,
 )
 
 enum class AppCategory {
@@ -29,6 +31,8 @@ enum class AppCategory {
     MEDIA,
     MESSAGING,
     GAMING,
+    BROWSING,
+    READING,
     OTHER,
 }
 
@@ -174,6 +178,23 @@ object ActivityMapper {
                 mood = "playful",
                 bubble = p.pick(p.gaming, seed),
                 durationTicks = 22,
+                extendedState = ExtendedAnimState.RUNNING,
+            )
+
+            ActivityTrigger.APP_BROWSING -> ReactionOutcome(
+                action = PetAction.RUNNING,
+                mood = "curious",
+                bubble = p.pick(p.curious, seed),
+                durationTicks = 22,
+                extendedState = ExtendedAnimState.WEB,
+            )
+
+            ActivityTrigger.APP_READING -> ReactionOutcome(
+                action = PetAction.RUNNING,
+                mood = "calm",
+                bubble = p.pick(p.curious, seed),
+                durationTicks = 22,
+                extendedState = ExtendedAnimState.READING,
             )
 
             ActivityTrigger.FEED -> ReactionOutcome(
@@ -250,6 +271,12 @@ object ActivityMapper {
         if (MESSAGING_TOKENS.any { pkg.contains(it) }) {
             return AppCategory.MESSAGING
         }
+        if (READING_TOKENS.any { pkg.contains(it) }) {
+            return AppCategory.READING
+        }
+        if (BROWSING_TOKENS.any { pkg.contains(it) }) {
+            return AppCategory.BROWSING
+        }
         return AppCategory.OTHER
     }
 
@@ -258,7 +285,63 @@ object ActivityMapper {
         AppCategory.MEDIA -> ActivityTrigger.APP_MEDIA
         AppCategory.MESSAGING -> ActivityTrigger.APP_MESSAGING
         AppCategory.GAMING -> ActivityTrigger.APP_GAMING
+        AppCategory.BROWSING -> ActivityTrigger.APP_BROWSING
+        AppCategory.READING -> ActivityTrigger.APP_READING
         AppCategory.OTHER -> null
+    }
+
+    fun extendedStateForAppCategory(category: AppCategory): ExtendedAnimState? = when (category) {
+        AppCategory.CODING -> ExtendedAnimState.CODING
+        AppCategory.MEDIA -> ExtendedAnimState.COFFEE
+        AppCategory.MESSAGING -> ExtendedAnimState.WAITING
+        AppCategory.GAMING -> ExtendedAnimState.RUNNING
+        AppCategory.BROWSING -> ExtendedAnimState.WEB
+        AppCategory.READING -> ExtendedAnimState.READING
+        AppCategory.OTHER -> null
+    }
+
+    fun isLocalOnlyActivityTrigger(trigger: ActivityTrigger): Boolean = when (trigger) {
+        ActivityTrigger.APP_CODING,
+        ActivityTrigger.APP_MEDIA,
+        ActivityTrigger.APP_MESSAGING,
+        ActivityTrigger.APP_GAMING,
+        ActivityTrigger.APP_BROWSING,
+        ActivityTrigger.APP_READING,
+        ActivityTrigger.MUSIC_PLAYING,
+        ActivityTrigger.SCREEN_UNLOCK,
+        ActivityTrigger.CHARGING,
+        ActivityTrigger.UNPLUGGED,
+        ActivityTrigger.LOW_BATTERY,
+        ActivityTrigger.NETWORK_OFFLINE,
+        ActivityTrigger.NETWORK_ONLINE -> true
+        else -> false
+    }
+
+    fun extendedStateForTrigger(trigger: ActivityTrigger, hourOfDay: Int = 12): ExtendedAnimState = when (trigger) {
+        ActivityTrigger.TAP -> ExtendedAnimState.PETTED
+        ActivityTrigger.PETTING -> ExtendedAnimState.DELIGHTED
+        ActivityTrigger.DRAG -> ExtendedAnimState.GIGGLE
+        ActivityTrigger.SHAKE_DIZZY -> ExtendedAnimState.HURT
+        ActivityTrigger.LONG_PRESS -> ExtendedAnimState.WAITING
+        ActivityTrigger.CHARGING -> ExtendedAnimState.DELIGHTED
+        ActivityTrigger.UNPLUGGED -> ExtendedAnimState.IDLE
+        ActivityTrigger.LOW_BATTERY -> ExtendedAnimState.TIRED
+        ActivityTrigger.SCREEN_UNLOCK -> PetStateMachine.greetingStateForHour(hourOfDay)
+        ActivityTrigger.MUSIC_PLAYING -> ExtendedAnimState.COFFEE
+        ActivityTrigger.NETWORK_OFFLINE -> ExtendedAnimState.DISCONNECTED
+        ActivityTrigger.NETWORK_ONLINE -> ExtendedAnimState.DELIGHTED
+        ActivityTrigger.APP_CODING -> ExtendedAnimState.CODING
+        ActivityTrigger.APP_MEDIA -> ExtendedAnimState.COFFEE
+        ActivityTrigger.APP_MESSAGING -> ExtendedAnimState.WAITING
+        ActivityTrigger.APP_GAMING -> ExtendedAnimState.RUNNING
+        ActivityTrigger.APP_BROWSING -> ExtendedAnimState.WEB
+        ActivityTrigger.APP_READING -> ExtendedAnimState.READING
+        ActivityTrigger.FEED -> ExtendedAnimState.COFFEE
+        ActivityTrigger.PLAY -> ExtendedAnimState.GIGGLE
+        ActivityTrigger.WORK -> ExtendedAnimState.CODING
+        ActivityTrigger.CELEBRATE -> ExtendedAnimState.DELIGHTED
+        ActivityTrigger.SLEEP -> ExtendedAnimState.SLEEPING
+        ActivityTrigger.SPECIAL -> ExtendedAnimState.DELIGHTED
     }
 
     private val CODING_TOKENS = listOf(
@@ -321,6 +404,31 @@ object ActivityMapper {
         "unity",
         ".game",
         "games",
+    )
+
+    private val BROWSING_TOKENS = listOf(
+        "chrome",
+        "firefox",
+        "brave",
+        "opera",
+        "edge",
+        "vivaldi",
+        "duckduckgo",
+        "browser",
+        "kiwi",
+    )
+
+    private val READING_TOKENS = listOf(
+        "kindle",
+        "obsidian",
+        "adobe.reader",
+        "acrobat",
+        "docs",
+        "notion",
+        "moonreader",
+        "epub",
+        "pocket",
+        "medium",
     )
 }
 

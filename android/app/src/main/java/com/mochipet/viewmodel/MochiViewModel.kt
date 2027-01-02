@@ -510,6 +510,19 @@ class MochiViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun clearLocalActivityState() {
+        if (_uiState.value.overlayActive) {
+            appContext.startService(
+                Intent(appContext, PetOverlayService::class.java).apply {
+                    action = PetOverlayService.ACTION_CLEAR_ACTIVITY
+                },
+            )
+        }
+        _uiState.update {
+            it.copy(statusBanner = "Local activity state cleared 🔒")
+        }
+    }
+
     fun triggerSyncNow() {
         viewModelScope.launch {
             val signedIn = _uiState.value.authUser

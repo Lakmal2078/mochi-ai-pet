@@ -153,9 +153,9 @@ class MochiUnitTest {
     }
 
     @Test
-    fun allNineSharedPetManifestsParseCleanly() {
-        val sharedPetsDir = File("../shared/pets")
-        if (!sharedPetsDir.exists()) return
+    fun allSeventeenSharedPetManifestsParseCleanly() {
+        val sharedPetsDir = listOf(File("../../shared/pets"), File("../shared/pets")).firstOrNull { it.exists() }
+            ?: return
         val expectedIds = setOf(
             "mochi-cat",
             "shiba-dog",
@@ -166,6 +166,14 @@ class MochiUnitTest {
             "shadow-cat",
             "android-bugdroid",
             "flutter-dash",
+            "codepuff-classic",
+            "codepuff-alpha",
+            "codepuff-fox",
+            "codepuff-bot",
+            "codepuff-slime",
+            "codepuff-mage",
+            "codepuff-penny",
+            "codepuff-orange",
         )
         val parsed = mutableSetOf<String>()
         sharedPetsDir.listFiles()?.filter { it.isDirectory }?.forEach { dir ->
@@ -208,9 +216,9 @@ class MochiUnitTest {
     }
 
     @Test
-    fun allNinePetsHaveDistinctVoicesActionsAndMessages() {
-        val sharedPetsDir = File("../shared/pets")
-        if (!sharedPetsDir.exists()) return
+    fun allSeventeenPetsHaveDistinctVoicesActionsAndMessages() {
+        val sharedPetsDir = listOf(File("../../shared/pets"), File("../shared/pets")).firstOrNull { it.exists() }
+            ?: return
 
         val packs = sharedPetsDir.listFiles()
             ?.filter { it.isDirectory && File(it, "pet.json").exists() }
@@ -218,26 +226,26 @@ class MochiUnitTest {
                 PetStore.parseManifest(JSONObject(File(dir, "pet.json").readText()), dir.name, isBuiltIn = true)
             }
             .orEmpty()
-        assertEquals(9, packs.size)
+        assertEquals(17, packs.size)
 
         // 1. Every pet has a distinct voice (pitch, speechRate) and styleLabel
-        assertEquals(9, packs.map { Pair(it.voice.pitch, it.voice.speechRate) }.toSet().size)
-        assertEquals(9, packs.map { it.voice.styleLabel }.toSet().size)
+        assertEquals(17, packs.map { Pair(it.voice.pitch, it.voice.speechRate) }.toSet().size)
+        assertEquals(17, packs.map { it.voice.styleLabel }.toSet().size)
 
         // 2. Every pet has a distinct signature special action & bubble
-        assertEquals(9, packs.map { it.specialAction.label }.toSet().size)
+        assertEquals(17, packs.map { it.specialAction.label }.toSet().size)
         val specialBubbles = packs.map { ActivityMapper.reactionFor(ActivityTrigger.SPECIAL, it, seed = 0).bubble }
-        assertEquals(9, specialBubbles.toSet().size)
+        assertEquals(17, specialBubbles.toSet().size)
 
         // 3. Every pet has distinct intro, thinking, longPress, morning, napping, hungry, attention, and offline greeting messages
-        assertEquals(9, packs.map { it.personality.intro }.toSet().size)
-        assertEquals(9, packs.map { it.personality.thinking }.toSet().size)
-        assertEquals(9, packs.map { it.personality.longPress }.toSet().size)
-        assertEquals(9, packs.map { it.personality.morning }.toSet().size)
-        assertEquals(9, packs.map { it.personality.napping.first() }.toSet().size)
-        assertEquals(9, packs.map { it.personality.hungry.first() }.toSet().size)
-        assertEquals(9, packs.map { it.personality.attention.first() }.toSet().size)
-        assertEquals(9, packs.map { LocalPersonality.reply("hello", it.shortName, it).text }.toSet().size)
+        assertEquals(17, packs.map { it.personality.intro }.toSet().size)
+        assertEquals(17, packs.map { it.personality.thinking }.toSet().size)
+        assertEquals(17, packs.map { it.personality.longPress }.toSet().size)
+        assertEquals(17, packs.map { it.personality.morning }.toSet().size)
+        assertEquals(17, packs.map { it.personality.napping.first() }.toSet().size)
+        assertEquals(17, packs.map { it.personality.hungry.first() }.toSet().size)
+        assertEquals(17, packs.map { it.personality.attention.first() }.toSet().size)
+        assertEquals(17, packs.map { LocalPersonality.reply("hello", it.shortName, it).text }.toSet().size)
 
         // 4. Multiple distinct action choreographies across pets
         val actionSignatures = packs.map {
@@ -245,7 +253,7 @@ class MochiUnitTest {
         }.toSet()
         assertTrue("Expected diverse action choreographies across pets, found ${actionSignatures.size}", actionSignatures.size >= 6)
 
-        // 5. All new personality/special lines remain strictly English (no Sinhala codepoints)
+        // 5. All English personality/special lines remain strictly English (no Sinhala codepoints)
         packs.forEach { p ->
             val lines = listOf(
                 p.personality.intro,

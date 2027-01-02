@@ -269,6 +269,7 @@ fun MochiMainScreen(
                 3 -> PacksScreen(
                     packs = state.petPacks,
                     activePetId = state.petState.activePetId,
+                    animationMode = state.settings.animationMode,
                     onSelectPack = { vm.selectPetPack(it) },
                     onImportZip = { vm.importPetZip(it) },
                 )
@@ -284,6 +285,7 @@ fun MochiMainScreen(
                     onPasswordReset = { vm.sendPasswordReset(it) },
                     onSyncNow = { vm.triggerSyncNow() },
                     onSignOut = { vm.signOut(context) },
+                    onClearLocalActivity = { vm.clearLocalActivityState() },
                     onSave = { vm.saveSettings(it) },
                 )
             }

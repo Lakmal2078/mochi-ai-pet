@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -280,6 +281,7 @@ fun HomeScreen(
                         Image(
                             bitmap = bmp.asImageBitmap(),
                             contentDescription = "${petState.petName} sprite",
+                            filterQuality = if (activePack.isPixelArt) FilterQuality.None else FilterQuality.Low,
                             modifier = Modifier.size(156.dp),
                         )
                     }

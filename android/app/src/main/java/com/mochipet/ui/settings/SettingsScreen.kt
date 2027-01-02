@@ -26,11 +26,13 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.mochipet.firebase.AuthUser
 import com.mochipet.model.AiMode
+import com.mochipet.model.AnimationMode
 import com.mochipet.model.AppSettings
 import com.mochipet.overlay.AppUsageMonitor
 import com.mochipet.ui.FirebaseAccountCard
 import com.mochipet.ui.theme.MochiTheme
 import java.text.NumberFormat
+import kotlin.math.roundToInt
 
 @Composable
 fun SettingsScreen(
@@ -44,6 +46,7 @@ fun SettingsScreen(
     onPasswordReset: (String) -> Unit,
     onSyncNow: () -> Unit,
     onSignOut: () -> Unit,
+    onClearLocalActivity: () -> Unit = {},
     onSave: (AppSettings) -> Unit,
 ) {
     val context = LocalContext.current
@@ -68,6 +71,16 @@ fun SettingsScreen(
     var showBubbles by rememberSaveable(settings) { mutableStateOf(settings.showBubbles) }
     var deviceEvents by rememberSaveable(settings) { mutableStateOf(settings.deviceEventReactions) }
     var appAware by rememberSaveable(settings) { mutableStateOf(settings.appAwareReactions) }
+    var aiAgentReactions by rememberSaveable(settings) { mutableStateOf(settings.aiAgentReactions) }
+    var breakReminder by rememberSaveable(settings) { mutableStateOf(settings.breakReminderEnabled) }
+    var breakMinutes by rememberSaveable(settings) { mutableIntStateOf(settings.breakReminderMinutes) }
+    var animModeName by rememberSaveable(settings) { mutableStateOf(settings.animationMode.name) }
+    val animMode = remember(animModeName) {
+        runCatching { AnimationMode.valueOf(animModeName) }.getOrDefault(settings.animationMode)
+    }
+    var idleBored by rememberSaveable(settings) { mutableIntStateOf(settings.idleBoredMinutes) }
+    var idleCoffee by rememberSaveable(settings) { mutableIntStateOf(settings.idleCoffeeMinutes) }
+    var idleSleeping by rememberSaveable(settings) { mutableIntStateOf(settings.idleSleepingMinutes) }
     var scale by rememberSaveable(settings) { mutableFloatStateOf(settings.overlayScale) }
     var usageGranted by remember { mutableStateOf(AppUsageMonitor.hasUsageAccess(context)) }
     var showAdvancedEndpoints by rememberSaveable { mutableStateOf(false) }
@@ -95,6 +108,13 @@ fun SettingsScreen(
         showBubbles != settings.showBubbles ||
         deviceEvents != settings.deviceEventReactions ||
         appAware != settings.appAwareReactions ||
+        aiAgentReactions != settings.aiAgentReactions ||
+        breakReminder != settings.breakReminderEnabled ||
+        breakMinutes != settings.breakReminderMinutes ||
+        animMode != settings.animationMode ||
+        idleBored != settings.idleBoredMinutes ||
+        idleCoffee != settings.idleCoffeeMinutes ||
+        idleSleeping != settings.idleSleepingMinutes ||
         kotlin.math.abs(scale - settings.overlayScale) > 0.01f
 
     Column(
@@ -139,6 +159,152 @@ fun SettingsScreen(
         }
 
         HorizontalDivider()
+        Text("Smart Activity, AI Agent & Motion", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+
+        SwitchSettingRow(
+            title = "Device Event Reactions",
+            subtitle = "Charger, low battery, screen unlock, music & Wi-Fi",
+            checked = deviceEvents,
+            onCheckedChange = { deviceEvents = it },
+        )
+
+        SwitchSettingRow(
+            title = "Smart Activity Reactions (Opt-In)",
+            subtitle = "React persistently when coding, reading, browsing, media, messaging, or gaming",
+            checked = appAware,
+            onCheckedChange = { enabled ->
+                usageGranted = AppUsageMonitor.hasUsageAccess(context)
+                appAware = enabled
+            },
+        )
+
+        if (appAware) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = if (usageGranted) "Usage Access: Granted ✅" else "Usage Access permission required",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (usageGranted) colors.success else colors.warning,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
+                FilledTonalButton(
+                    onClick = {
+                        AppUsageMonitor.openUsageAccessSettings(context)
+                        usageGranted = AppUsageMonitor.hasUsageAccess(context)
+                    },
+                ) {
+                    Text(if (usageGranted) "Refresh" else "Grant Access")
+                }
+            }
+        }
+
+        SwitchSettingRow(
+            title = "AI Agent Reactions",
+            subtitle = "Show verified tool, testing, approval, success, and error states from local agent bridges",
+            checked = aiAgentReactions,
+            onCheckedChange = { aiAgentReactions = it },
+        )
+
+        SwitchSettingRow(
+            title = "Break Reminder",
+            subtitle = "Stretch animation reminder after continuous work (${breakMinutes}m)",
+            checked = breakReminder,
+            onCheckedChange = { breakReminder = it },
+        )
+
+        if (breakReminder) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                listOf(30, 45, 60, 90).forEach { mins ->
+                    FilterChip(
+                        selected = breakMinutes == mins,
+                        onClick = { breakMinutes = mins },
+                        label = { Text("${mins}m") },
+                    )
+                }
+            }
+        }
+
+        Text("Animation Mode", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            AnimationMode.entries.forEach { mode ->
+                FilterChip(
+                    selected = animMode == mode,
+                    onClick = { animModeName = mode.name },
+                    label = { Text(mode.label) },
+                )
+            }
+        }
+
+        Text(
+            text = "Idle Thresholds — Bored: ${idleBored}m • Coffee: ${idleCoffee}m • Sleeping: ${idleSleeping}m",
+            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+            color = colors.textMuted,
+        )
+        Slider(
+            value = idleBored.toFloat(),
+            onValueChange = {
+                val b = it.roundToInt().coerceIn(1, 30)
+                idleBored = b
+                if (idleCoffee <= b) idleCoffee = b + 2
+                if (idleSleeping <= idleCoffee) idleSleeping = idleCoffee + 5
+            },
+            valueRange = 1f..30f,
+            modifier = Modifier.semantics { contentDescription = "Idle bored threshold minutes" },
+        )
+        Slider(
+            value = idleCoffee.toFloat(),
+            onValueChange = {
+                val c = it.roundToInt().coerceIn(idleBored + 1, 60)
+                idleCoffee = c
+                if (idleSleeping <= c) idleSleeping = c + 5
+            },
+            valueRange = 2f..60f,
+            modifier = Modifier.semantics { contentDescription = "Idle coffee threshold minutes" },
+        )
+        Slider(
+            value = idleSleeping.toFloat(),
+            onValueChange = {
+                idleSleeping = it.roundToInt().coerceIn(idleCoffee + 1, 90)
+            },
+            valueRange = 5f..90f,
+            modifier = Modifier.semantics { contentDescription = "Idle sleeping threshold minutes" },
+        )
+
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            colors = CardDefaults.cardColors(containerColor = colors.surfaceSoft),
+        ) {
+            Column(
+                modifier = Modifier.padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text("Privacy Controls (Local-Only)", fontWeight = FontWeight.Bold)
+                Text(
+                    text = "Device activity, foreground app categories, and AI agent events stay 100% on-device. Raw usage history, paths, and commands are never synced to cloud services.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.textMuted,
+                )
+                FilledTonalButton(onClick = onClearLocalActivity) {
+                    Text("Clear Local Activity State")
+                }
+            }
+        }
+
+        HorizontalDivider()
         Text("Voice Interaction (STT & TTS)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 
         SwitchSettingRow(
@@ -173,50 +339,6 @@ fun SettingsScreen(
                 onClick = { voiceLocale = "si-LK" },
                 label = { Text("Sinhala (LK)") },
             )
-        }
-
-        HorizontalDivider()
-        Text("Activity & Device Reactions", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-
-        SwitchSettingRow(
-            title = "Device Event Reactions",
-            subtitle = "Charger, low battery, screen unlock, music & Wi-Fi",
-            checked = deviceEvents,
-            onCheckedChange = { deviceEvents = it },
-        )
-
-        SwitchSettingRow(
-            title = "App-Aware Reactions (Optional)",
-            subtitle = "React when coding, listening to media, chatting, or gaming",
-            checked = appAware,
-            onCheckedChange = { enabled ->
-                usageGranted = AppUsageMonitor.hasUsageAccess(context)
-                appAware = enabled
-            },
-        )
-
-        if (appAware) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = if (usageGranted) "Usage Access: Granted ✅" else "Usage Access permission required",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (usageGranted) colors.success else colors.warning,
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(Modifier.width(8.dp))
-                FilledTonalButton(
-                    onClick = {
-                        AppUsageMonitor.openUsageAccessSettings(context)
-                        usageGranted = AppUsageMonitor.hasUsageAccess(context)
-                    },
-                ) {
-                    Text(if (usageGranted) "Refresh" else "Grant Access")
-                }
-            }
         }
 
         HorizontalDivider()
@@ -329,6 +451,8 @@ fun SettingsScreen(
                     showAdvancedEndpoints = true
                     return@Button
                 }
+                val safeCoffee = idleCoffee.coerceAtLeast(idleBored + 1)
+                val safeSleep = idleSleeping.coerceAtLeast(safeCoffee + 1)
                 onSave(
                     settings.copy(
                         aiMode = aiMode,
@@ -343,6 +467,14 @@ fun SettingsScreen(
                         showBubbles = showBubbles,
                         deviceEventReactions = deviceEvents,
                         appAwareReactions = appAware,
+                        aiAgentReactions = aiAgentReactions,
+                        breakReminderEnabled = breakReminder,
+                        breakReminderMinutes = breakMinutes,
+                        animationMode = animMode,
+                        idleBoredMinutes = idleBored,
+                        idleCoffeeMinutes = safeCoffee,
+                        idleSleepingMinutes = safeSleep,
+                        privacyLocalOnlyActivity = true,
                     ),
                 )
             },

@@ -1,5 +1,6 @@
 package com.mochipet.overlay
 
+import com.mochipet.model.ExtendedAnimState
 import com.mochipet.model.PetAction
 import com.mochipet.model.PetEmotion
 import com.mochipet.model.PetPackManifest
@@ -133,5 +134,15 @@ object PetBehaviorEngine {
             bubble = null,
             durationTicks = 18,
         )
+    }
+
+    fun extendedStateFor(behavior: AutonomousBehavior): ExtendedAnimState = when (behavior) {
+        AutonomousBehavior.NAPPING -> ExtendedAnimState.SLEEPING
+        AutonomousBehavior.SNACKING -> ExtendedAnimState.COFFEE
+        AutonomousBehavior.SULKING -> ExtendedAnimState.SAD
+        AutonomousBehavior.SEEKING_ATTENTION -> ExtendedAnimState.BORED
+        AutonomousBehavior.CELEBRATING -> ExtendedAnimState.DELIGHTED
+        AutonomousBehavior.PLAYING -> ExtendedAnimState.GIGGLE
+        AutonomousBehavior.ROAMING, AutonomousBehavior.IDLE -> ExtendedAnimState.IDLE
     }
 }

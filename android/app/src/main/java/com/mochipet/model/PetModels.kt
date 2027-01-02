@@ -55,6 +55,139 @@ enum class PetGrowthStage(
     }
 }
 
+enum class AnimationMode(val wireKey: String, val label: String) {
+    FULL("full", "Full Motion"),
+    REDUCED("reduced", "Reduced"),
+    DISABLED("disabled", "Disabled");
+
+    companion object {
+        fun fromKey(raw: String?): AnimationMode {
+            val cleaned = raw?.trim()?.lowercase().orEmpty()
+            return entries.firstOrNull { it.wireKey == cleaned } ?: FULL
+        }
+    }
+}
+
+/**
+ * All 33 CodePuff extended animation states with v3 compatibility fallbacks.
+ */
+enum class ExtendedAnimState(
+    val wireKey: String,
+    val label: String,
+    val isOneShot: Boolean,
+    val isVerifiedAgentOnly: Boolean,
+    val v3Fallback: PetAction,
+) {
+    // Idle and rest
+    IDLE("idle", "Idle", false, false, PetAction.IDLE),
+    BORED("bored", "Bored", false, false, PetAction.IDLE),
+    COFFEE("coffee", "Coffee", false, false, PetAction.IDLE),
+    SLEEPING("sleeping", "Sleeping", false, false, PetAction.IDLE),
+
+    // AI and development activities
+    THINKING("thinking", "Thinking", false, false, PetAction.NEEDS_INPUT),
+    READING("reading", "Reading", false, false, PetAction.RUNNING),
+    SEARCHING("searching", "Searching", false, false, PetAction.RUNNING),
+    INVESTIGATING("investigating", "Investigating", false, true, PetAction.NEEDS_INPUT),
+    CODING("coding", "Coding", false, false, PetAction.RUNNING),
+    RUNNING("running", "Running", false, false, PetAction.RUNNING),
+    GIT("git", "Git", false, true, PetAction.RUNNING),
+    MCP("mcp", "MCP Tool", false, true, PetAction.RUNNING),
+    TESTING("testing", "Testing", false, true, PetAction.RUNNING),
+    WEB("web", "Web", false, false, PetAction.RUNNING),
+    DELEGATING("delegating", "Subagents", false, true, PetAction.RUNNING),
+    PLANNING("planning", "Planning", false, true, PetAction.NEEDS_INPUT),
+
+    // Result and connection states
+    SUCCESS("success", "Success", false, true, PetAction.READY),
+    ERROR("error", "Error", false, true, PetAction.BLOCKED),
+    PERMISSION("permission", "Needs Approval", false, true, PetAction.NEEDS_INPUT),
+    WAITING("waiting", "Waiting", false, false, PetAction.NEEDS_INPUT),
+    FINISHED("finished", "Finished", false, true, PetAction.READY),
+    TIRED("tired", "Tired", false, false, PetAction.BLOCKED),
+    SAD("sad", "Sad", false, false, PetAction.BLOCKED),
+    DISCONNECTED("disconnected", "Disconnected", false, false, PetAction.IDLE),
+
+    // Interaction and time-based reactions
+    PETTED("petted", "Petted", true, false, PetAction.READY),
+    GIGGLE("giggle", "Giggle", true, false, PetAction.JUMP),
+    DELIGHTED("delighted", "Delighted", true, false, PetAction.JUMP),
+    MORNING("morning", "Morning", true, false, PetAction.WAVE),
+    AFTERNOON("afternoon", "Afternoon", true, false, PetAction.WAVE),
+    EVENING("evening", "Evening", true, false, PetAction.WAVE),
+    NIGHT("night", "Night", true, false, PetAction.IDLE),
+    STRETCH("stretch", "Stretch", true, false, PetAction.JUMP),
+    HURT("hurt", "Hurt", true, false, PetAction.BLOCKED);
+
+    companion object {
+        fun fromKey(raw: String?): ExtendedAnimState? {
+            val cleaned = raw?.trim()?.lowercase().orEmpty()
+            return entries.firstOrNull { it.wireKey == cleaned }
+        }
+    }
+}
+
+data class ExtendedFrameSpec(
+    val index: Int,
+    val durationMs: Int,
+)
+
+data class ExtendedStateManifest(
+    val state: String,
+    val sheet: String,
+    val frameCount: Int,
+    val loop: Boolean,
+    val stillFrame: Int,
+    val totalDurationMs: Int,
+    val frames: List<ExtendedFrameSpec>,
+)
+
+data class ExtendedAnimationsManifest(
+    val formatVersion: Int = 1,
+    val cellWidth: Int = 144,
+    val cellHeight: Int = 136,
+    val pixelScale: Int = 2,
+    val anchorX: Int = 72,
+    val anchorY: Int = 120,
+    val defaultState: String = "idle",
+    val states: Map<String, ExtendedStateManifest> = emptyMap(),
+) {
+    fun hasState(stateKey: String): Boolean = states.containsKey(stateKey)
+
+    fun frameAt(stateKey: String, elapsedMs: Long, reducedMotion: Boolean = false): Pair<ExtendedStateManifest, Int>? {
+        val anim = states[stateKey] ?: states[defaultState] ?: states.values.firstOrNull() ?: return null
+        if (reducedMotion || anim.frames.isEmpty()) {
+            val safeStill = anim.stillFrame.coerceIn(0, (anim.frameCount - 1).coerceAtLeast(0))
+            return Pair(anim, safeStill)
+        }
+        val total = anim.totalDurationMs.coerceAtLeast(1).toLong()
+        if (!anim.loop && elapsedMs >= total) {
+            val last = anim.frames.last().index.coerceIn(0, (anim.frameCount - 1).coerceAtLeast(0))
+            return Pair(anim, last)
+        }
+        val t = if (anim.loop) ((elapsedMs % total) + total) % total else elapsedMs.coerceAtLeast(0L)
+        var cursor = 0L
+        for (fr in anim.frames) {
+            val end = cursor + fr.durationMs.coerceAtLeast(10)
+            if (t < end) {
+                return Pair(anim, fr.index.coerceIn(0, (anim.frameCount - 1).coerceAtLeast(0)))
+            }
+            cursor = end
+        }
+        return Pair(anim, anim.frames.last().index.coerceIn(0, (anim.frameCount - 1).coerceAtLeast(0)))
+    }
+}
+
+data class PetAttribution(
+    val upstreamProject: String = "",
+    val upstreamVersion: String = "",
+    val upstreamCommit: String = "",
+    val copyright: String = "",
+    val license: String = "",
+    val noticeFile: String = "",
+    val provenance: String = "",
+)
+
 data class EmotionProfile(
     val happiness: Int = 78,
     val affection: Int = 55,
@@ -157,13 +290,24 @@ data class PetPackManifest(
     val walkSpeed: Int = 4,
     val spriteVersionNumber: Int = 3,
     val spritesheetPath: String = "spritesheet.png",
+    val thumbnailPath: String? = null,
+    val extendedAnimationsPath: String? = null,
+    val extendedAnimations: ExtendedAnimationsManifest? = null,
     val isBuiltIn: Boolean = true,
     val voice: PetVoiceProfile = PetVoiceProfile(),
     val specialAction: PetSpecialAction = PetSpecialAction(),
     val careLabels: PetCareLabels = PetCareLabels(),
     val actions: PetActionChoreography = PetActionChoreography(),
     val personality: PetPersonalityProfile = PetPersonalityProfile.DEFAULT,
-)
+    val personalitySi: Map<String, List<String>> = emptyMap(),
+    val attribution: PetAttribution? = null,
+) {
+    val supportsExtendedStates: Boolean
+        get() = extendedAnimations != null && extendedAnimations.states.isNotEmpty()
+
+    val isPixelArt: Boolean
+        get() = extendedAnimations != null && extendedAnimations.pixelScale >= 1
+}
 
 data class PetState(
     val activePetId: String = "mochi-cat",
@@ -224,6 +368,14 @@ data class AppSettings(
     val showBubbles: Boolean = true,
     val deviceEventReactions: Boolean = true,
     val appAwareReactions: Boolean = false,
+    val aiAgentReactions: Boolean = true,
+    val breakReminderEnabled: Boolean = false,
+    val breakReminderMinutes: Int = 60,
+    val animationMode: AnimationMode = AnimationMode.FULL,
+    val idleBoredMinutes: Int = 5,
+    val idleCoffeeMinutes: Int = 10,
+    val idleSleepingMinutes: Int = 15,
+    val privacyLocalOnlyActivity: Boolean = true,
     val voiceRepliesEnabled: Boolean = false,
     val voiceAutoSpeakOverlay: Boolean = false,
     val voiceLocale: String = "en-US",
@@ -258,6 +410,8 @@ enum class ActivityTrigger {
     APP_MEDIA,
     APP_MESSAGING,
     APP_GAMING,
+    APP_BROWSING,
+    APP_READING,
     FEED,
     PLAY,
     WORK,

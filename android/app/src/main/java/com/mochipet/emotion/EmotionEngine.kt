@@ -143,6 +143,15 @@ object EmotionEngine {
                 curiosity += 8
                 hint = PetEmotion.CURIOUS
             }
+            ActivityTrigger.APP_BROWSING -> {
+                curiosity += 7
+                hint = PetEmotion.CURIOUS
+            }
+            ActivityTrigger.APP_READING -> {
+                calmness += 6
+                curiosity += 5
+                hint = PetEmotion.CALM
+            }
             ActivityTrigger.UNPLUGGED -> {
                 curiosity += 3
                 hint = PetEmotion.HAPPY
