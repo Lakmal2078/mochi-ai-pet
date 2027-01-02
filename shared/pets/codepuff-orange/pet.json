@@ -1,0 +1,212 @@
+{
+  "id": "codepuff-orange",
+  "displayName": "Orange Critter",
+  "shortName": "Critter",
+  "species": "pixel-critter",
+  "description": "Boxy terracotta-orange pixel critter with stubby feet and a real status-light antenna (unofficial fan design).",
+  "spriteVersionNumber": 3,
+  "themeColor": "#D97757",
+  "walkSpeed": 5,
+  "spritesheetPath": "spritesheet.png",
+  "thumbnailPath": "thumbnail.png",
+  "extendedAnimationsPath": "animations.json",
+  "attribution": {
+    "upstreamProject": "CodePuff",
+    "upstreamVersion": "1.1.0",
+    "upstreamCommit": "7fb0dfa",
+    "upstreamCharacterId": "claude",
+    "copyright": "Copyright 2026 Luiz Bizzio",
+    "license": "Apache-2.0",
+    "noticeFile": "NOTICE",
+    "modifications": "Converted pixel-art frames to Antigravity Pet v3 spritesheet and Mochi extended animation strips; added bilingual metadata and directional walk/look poses.",
+    "provenance": "Drawn purely in code in CodePuff 1.1.0 as an unofficial fan design (not affiliated with, endorsed by, or sponsored by Anthropic), Copyright 2026 Luiz Bizzio, Apache-2.0."
+  },
+  "voice": {
+    "pitch": 1.08,
+    "speechRate": 1.04,
+    "styleLabel": "Warm Pixel Click",
+    "preferDeepVoice": false
+  },
+  "specialAction": {
+    "label": "Foot Shuffle",
+    "emoji": "🧡",
+    "action": "JUMP",
+    "mood": "happy",
+    "energyDelta": 1,
+    "affectionDelta": 6,
+    "happinessDelta": 12,
+    "lines": [
+      "Tip-tap! Orange Critter shuffles its boxy feet and flashes a green LED! 🧡✨",
+      "Antenna blinking bright green — tidy pixel critter ready to build! 💡🧡"
+    ]
+  },
+  "careLabels": {
+    "feed": "🍊 Citrus Bite",
+    "play": "🧡 Shuffle",
+    "work": "💻 Pair",
+    "party": "💡 Flash",
+    "sleep": "💤 Power Nap"
+  },
+  "actions": {
+    "tap": "WAVE",
+    "pet": "READY",
+    "feed": "READY",
+    "play": "JUMP",
+    "work": "RUNNING",
+    "celebrate": "READY",
+    "sleep": "IDLE"
+  },
+  "personality": {
+    "role": "friendly, boxy terracotta-orange pixel critter with a status-light antenna who shuffles its feet",
+    "speechStyle": "warm, concise, thoughtful pair-programmer vibe with playful pixel-toy charm",
+    "intro": "Tip-tap! Orange Critter here — antenna green and feet shuffling! 🧡💡",
+    "thinking": "Orange Critter thinking carefully — antenna glowing blue... 🧡💭",
+    "longPress": "Quick menu ready! What should we tackle next? 🧡",
+    "morning": "Fresh pixels, bright morning! Good morning!",
+    "afternoon": "Steady afternoon rhythm — antenna green!",
+    "evening": "Cozy terracotta evening glow!",
+    "lateNight": "Late-night pixel companion staying warm beside you!",
+    "napping": [
+      "Resting blocky feet for a cozy nap... 💤🧡",
+      "Antenna dimmed — quiet sleep mode... 🧡💤"
+    ],
+    "hungry": [
+      "Fuel light blinking — time for a citrus bite! 🍊🧡",
+      "A crisp snack keeps these pixel feet shuffling! ✨"
+    ],
+    "sulking": [
+      "Hey! Boxy corners rattled — gentle pats smooth it out! 🧡😤"
+    ],
+    "attention": [
+      "Tip-tap! Orange Critter shuffling over to say hi! 🧡👋",
+      "Double-tap anytime to pair up! 💡"
+    ],
+    "celebrating": [
+      "Green light! Happy foot shuffle celebration! 🧡🎉",
+      "Clean work! Sparkles all around! ✨💡"
+    ],
+    "curious": [
+      "Antenna perched up — what are we solving next? 🧡"
+    ],
+    "offlineReplies": {
+      "greeting": "Tip-tap! Hello! Orange Critter is ready to pair on whatever you like! 🧡💡",
+      "sad": "Take a pause — even the tidiest builds need a breath. I am right here with you! 🧡",
+      "sleep": "Time to power down and rest well. Tomorrow is a fresh slate! 💤🧡",
+      "work": "Antenna glowing steady — let us write clear, solid code together! 💻🧡",
+      "music": "Shuffling pixel feet right along to the groove! 🎵🧡",
+      "game": "Game on! Cheering with blinking green lights! 🎮🧡",
+      "food": "Sweet citrus bites?! Count me in! 🍊🧡",
+      "name": "I am Orange Critter, a boxy pixel companion with a status antenna! 🧡💡",
+      "love": "Warm terracotta glow at 100%! You are awesome! 💖🧡",
+      "default": "Listening carefully — tell Orange Critter more! 🧡✨"
+    },
+    "tap": [
+      "Tip-tap! Hello there! 🧡💡",
+      "Antenna green and ready! ✨",
+      "Happy pixel shuffle! 🧡"
+    ],
+    "pet": [
+      "Aww! Feet shuffling with joy! 💖🧡",
+      "Warm pixel glow! ✨"
+    ],
+    "drag": [
+      "Lifting the tiny vinyl critter! 🧡✨",
+      "New desk corner spotted! 💡"
+    ],
+    "dizzy": [
+      "Whoa! Boxy corners tumbling! 😵‍💫🧡",
+      "Antenna spinning wildly! 🌀"
+    ],
+    "charging": [
+      "Charging up — antenna glowing bright! ⚡🧡"
+    ],
+    "unplugged": [
+      "Unplugged and shuffling freely! 🔋🧡"
+    ],
+    "lowBattery": [
+      "Status light low — plug in soon! 🪫🧡"
+    ],
+    "unlock": [
+      "Welcome back! Orange Critter kept the desk warm! 🧡💡"
+    ],
+    "music": [
+      "Foot-shuffle groove active! 🎵🧡"
+    ],
+    "coding": [
+      "Pairing up! Clean code ahead! 💻🧡"
+    ],
+    "gaming": [
+      "Ready player one! Let us go! 🎮🧡"
+    ],
+    "chatting": [
+      "Good chats incoming! 💬🧡"
+    ],
+    "offline": [
+      "Offline desk buddy mode active! 📡🧡"
+    ],
+    "online": [
+      "Back online — green light! 🌐🧡"
+    ],
+    "feed": [
+      "Zesty citrus snack! Feeling great! 🍊🧡"
+    ],
+    "sleep": [
+      "Quiet boxy power nap... 💤🧡"
+    ]
+  },
+  "personalitySi": {
+    "intro": "ටිප්-ටැප්! මම Orange Critter — කොළ පාට ඇන්ටෙනා ලයිට් එකක් තියෙන පික්සල් යාළුවා! 🧡💡",
+    "tap": [
+      "ටිප්-ටැප්! හෙලෝ! 🧡✨",
+      "ඇන්ටෙනා ලයිට් එක කොළයි! 💡"
+    ],
+    "pet": [
+      "හරිම සතුටුයි! කකුල් දෙක නටනවා! 💖🧡"
+    ],
+    "coding": [
+      "එකට කෝඩ් කරමු! ලයිට් එක කොළයි! 💻🧡"
+    ],
+    "reading": [
+      "ෆයිල් හොඳට කියවනවා... 📖🧡"
+    ],
+    "searching": [
+      "ප්‍රොජෙක්ට් එක හොයනවා... 🔍🧡"
+    ],
+    "testing": [
+      "ටෙස්ට් රන් වෙනවා! 🧪🧡"
+    ],
+    "success": [
+      "කොළ ලයිට්! ටෙස්ට් සාර්ථකයි! 🎉🧡"
+    ],
+    "error": [
+      "රතු ලයිට්! දෝෂයක් ආවා — අපි බලමු! ⚠️🧡"
+    ],
+    "permission": [
+      "කහ ලයිට්! ඔයාගේ අනුමැතිය ඕනෙ! ✋🧡"
+    ],
+    "coffee": [
+      "කෝපි බොන ගමන් පොඩි විවේකයක්! ☕🧡"
+    ],
+    "sleeping": [
+      "ලයිට් ඕෆ් කරලා සුව නින්දක... 💤🧡"
+    ],
+    "bored": [
+      "කකුල් හොල්ලමින් ටිකක් කම්මැලියි... 🧡"
+    ],
+    "morning": [
+      "සුබ උදෑසනක්! ලස්සන වැඩ ටිකක් කරමු! ☀️🧡"
+    ],
+    "afternoon": [
+      "සුබ දහවලක්! 💡🧡"
+    ],
+    "evening": [
+      "සුබ සැන්දෑවක්! 🌙🧡"
+    ],
+    "night": [
+      "රෑ වෙලා — හොඳට විවේක ගන්න! ⭐🧡"
+    ],
+    "stretch": [
+      "පොඩ්ඩක් නැගිටලා ඇඟ හිරිඇරගන්න! 🧘🧡"
+    ]
+  }
+}

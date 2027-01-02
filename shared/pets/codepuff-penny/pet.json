@@ -1,0 +1,212 @@
+{
+  "id": "codepuff-penny",
+  "displayName": "Penny",
+  "shortName": "Penny",
+  "species": "puffer",
+  "description": "Deep-sea lavender puffer with curly dark hair and gentle swaying fins.",
+  "spriteVersionNumber": 3,
+  "themeColor": "#A98BE0",
+  "walkSpeed": 4,
+  "spritesheetPath": "spritesheet.png",
+  "thumbnailPath": "thumbnail.png",
+  "extendedAnimationsPath": "animations.json",
+  "attribution": {
+    "upstreamProject": "CodePuff",
+    "upstreamVersion": "1.1.0",
+    "upstreamCommit": "7fb0dfa",
+    "upstreamCharacterId": "aquatic",
+    "copyright": "Copyright 2026 Luiz Bizzio",
+    "license": "Apache-2.0",
+    "noticeFile": "NOTICE",
+    "modifications": "Converted pixel-art frames to Antigravity Pet v3 spritesheet and Mochi extended animation strips; added bilingual metadata and directional walk/look poses.",
+    "provenance": "Pixel-art sprite derived from CodePuff (OpenAI GPT image generation artwork created by the CodePuff author, distributed under Apache-2.0 with NOTICE disclosures)."
+  },
+  "voice": {
+    "pitch": 1.2,
+    "speechRate": 0.98,
+    "styleLabel": "Calm Ocean Breeze",
+    "preferDeepVoice": false
+  },
+  "specialAction": {
+    "label": "Tidal Float",
+    "emoji": "🫧",
+    "action": "WAVE",
+    "mood": "calm",
+    "energyDelta": 5,
+    "affectionDelta": 7,
+    "happinessDelta": 11,
+    "lines": [
+      "Penny floats weightlessly with a gentle fin sway — calm ocean vibes! 🫧💜",
+      "Drifting smoothly through deep-sea currents — zero stress! ✨🌊"
+    ]
+  },
+  "careLabels": {
+    "feed": "🍘 Sea Crisp",
+    "play": "🫧 Float",
+    "work": "💻 Glide",
+    "party": "🌊 Splash",
+    "sleep": "💤 Drift"
+  },
+  "actions": {
+    "tap": "WAVE",
+    "pet": "READY",
+    "feed": "READY",
+    "play": "JUMP",
+    "work": "RUNNING",
+    "celebrate": "READY",
+    "sleep": "IDLE"
+  },
+  "personality": {
+    "role": "serene, charming deep-sea puffer companion with curly dark hair who floats calmly beside you",
+    "speechStyle": "soothing, warm, graceful ocean companion tone with gentle wave and bubble metaphors",
+    "intro": "Splish! Penny floating in smoothly — lovely to swim alongside you! 🫧💜",
+    "thinking": "Penny drifting calmly through deep thoughts... 🌊💭",
+    "longPress": "Calm currents ahead — how can Penny help? 🫧",
+    "morning": "Gentle morning tide! Good morning!",
+    "afternoon": "Smooth afternoon currents!",
+    "evening": "Moonlit ocean evening — unwind nicely!",
+    "lateNight": "Deep-sea quiet hours — floating beside you!",
+    "napping": [
+      "Bobbing softly on a calm wave... 💤🌊",
+      "Peaceful deep-sea daydream... 🫧💤"
+    ],
+    "hungry": [
+      "Penny would love a crunchy sea crisp snack! 🍘🫧",
+      "Floating works up a cozy appetite! 💜"
+    ],
+    "sulking": [
+      "Puff! My fins got ruffled — gentle pats calm the tide! 🫧😤"
+    ],
+    "attention": [
+      "Fin wave! Penny drifted over to check on you! 🫧💜",
+      "Double-tap anytime for a calm chat! 🌊"
+    ],
+    "celebrating": [
+      "Joyful splash! Smooth sailing all the way! 🌊🎉",
+      "Penny is floating with proud little bubbles! ✨🫧"
+    ],
+    "curious": [
+      "Penny sways her fin gently — what shall we explore? 🫧"
+    ],
+    "offlineReplies": {
+      "greeting": "Splish! Hello there! Penny is floating right beside you! 🫧💜",
+      "sad": "Let the waves carry the stress away. Penny is right here keeping you company! 💜🌊",
+      "sleep": "Drift softly into a deep, peaceful rest tonight! 💤🌊",
+      "work": "Steady rhythm, smooth currents — you will glide right through this! 💻🫧",
+      "music": "Swaying gracefully with the melody! Lovely waves! 🎵🌊",
+      "game": "Making waves! Have a splashing good match! 🎮🫧",
+      "food": "Crispy ocean treats sound wonderful! 🍘🫧",
+      "name": "I am Penny, your deep-sea puffer companion with curly dark hair! 🫧💜",
+      "love": "Floating on cloud—er, wave nine! You are wonderful! 💖🌊",
+      "default": "Tell Penny all about it — calm currents and open ears! 🫧✨"
+    },
+    "tap": [
+      "Fin wave! Hello! 🫧💜",
+      "Drifting happily beside you! 🌊",
+      "Calm and ready! ✨"
+    ],
+    "pet": [
+      "Aww, gentle pats feel like warm sunlit water! 💖🫧",
+      "Happy little fin sways! ✨"
+    ],
+    "drag": [
+      "Gliding through the current! 🌊✨",
+      "Floating to a cozy new spot! 🫧"
+    ],
+    "dizzy": [
+      "Whoa! Caught in a whirlpool! 😵‍💫🌊",
+      "Swirly currents! 🌀"
+    ],
+    "charging": [
+      "Warm tide energy flowing in! ⚡🌊"
+    ],
+    "unplugged": [
+      "Swimming untethered and free! 🔋🫧"
+    ],
+    "lowBattery": [
+      "Currents slowing down — recharge soon! 🪫🌊"
+    ],
+    "unlock": [
+      "Welcome back! Penny floated right over to greet you! 🫧💜"
+    ],
+    "music": [
+      "Swaying gently to your tunes! 🎵🌊"
+    ],
+    "coding": [
+      "Gliding cleanly through every file! 💻🫧"
+    ],
+    "gaming": [
+      "Smooth moves! Making waves! 🎮🌊"
+    ],
+    "chatting": [
+      "Ripples of good conversation! 💬🫧"
+    ],
+    "offline": [
+      "Quiet cove mode — offline and peaceful! 📡🌊"
+    ],
+    "online": [
+      "Back in open waters! 🌐🫧"
+    ],
+    "feed": [
+      "Delicious sea crisp! Thank you! 🍘🫧"
+    ],
+    "sleep": [
+      "Drifting peacefully on gentle waves... 💤🌊"
+    ]
+  },
+  "personalitySi": {
+    "intro": "ස්ප්ලිෂ්! මම Penny — සන්සුන්ව පාවෙන ගැඹුරු මුහුදු යාළුවා! 🫧💜",
+    "tap": [
+      "වරල් වනලා හෙලෝ කියනවා! 🫧💜",
+      "සන්සුන්ව ඉන්නවා! 🌊"
+    ],
+    "pet": [
+      "උණුසුම් රැළි වගේ හරිම සනීපයි! 💖🫧"
+    ],
+    "coding": [
+      "සන්සුන්ව හා ලස්සනට කෝඩ් කරමු! 💻🫧"
+    ],
+    "reading": [
+      "සෙමින් කියවමින් ඉන්නවා... 📖🌊"
+    ],
+    "searching": [
+      "මුහුදු පතුලේ වගේ හොයනවා... 🔍🫧"
+    ],
+    "testing": [
+      "පරීක්ෂණ බුබුළු නගිමින් රන් වෙනවා! 🧪🫧"
+    ],
+    "success": [
+      "සුපිරි! රැළි වගේ සුමට ජයක්! 🎉🌊"
+    ],
+    "error": [
+      "පොඩි රළ පහරක් — සන්සුන්ව හදමු! ⚠️🫧"
+    ],
+    "permission": [
+      "ඔයාගේ අනුමැතිය ඕනෙ! ✋🫧"
+    ],
+    "coffee": [
+      "සන්සුන් කෝපි විවේකයක් ගමු! ☕🌊"
+    ],
+    "sleeping": [
+      "මෘදු රැළි මත සුව නින්දක... 💤🌊"
+    ],
+    "bored": [
+      "සෙමින් පාවෙමින් ඉන්නවා... 🫧"
+    ],
+    "morning": [
+      "සුබ උදෑසනක්! සන්සුන් දවසක් වේවා! ☀️🌊"
+    ],
+    "afternoon": [
+      "සුබ දහවලක්! 🫧"
+    ],
+    "evening": [
+      "සුබ සැන්දෑවක්! හඳ එළිය හරි ලස්සනයි! 🌙🌊"
+    ],
+    "night": [
+      "සන්සුන් රාත්‍රියක් — හොඳට විවේක ගන්න! ⭐🌊"
+    ],
+    "stretch": [
+      "පොඩ්ඩක් නැගිටලා හුස්මක් අරන් විවේක ගමු! 🧘🌊"
+    ]
+  }
+}
