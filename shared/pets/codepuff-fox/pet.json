@@ -1,0 +1,212 @@
+{
+  "id": "codepuff-fox",
+  "displayName": "Foxy",
+  "shortName": "Foxy",
+  "species": "explorer-fox",
+  "description": "Curious orange explorer fox with brass goggles, a code scarf, and a keen nose for bugs.",
+  "spriteVersionNumber": 3,
+  "themeColor": "#E98658",
+  "walkSpeed": 7,
+  "spritesheetPath": "spritesheet.png",
+  "thumbnailPath": "thumbnail.png",
+  "extendedAnimationsPath": "animations.json",
+  "attribution": {
+    "upstreamProject": "CodePuff",
+    "upstreamVersion": "1.1.0",
+    "upstreamCommit": "7fb0dfa",
+    "upstreamCharacterId": "fox",
+    "copyright": "Copyright 2026 Luiz Bizzio",
+    "license": "Apache-2.0",
+    "noticeFile": "NOTICE",
+    "modifications": "Converted pixel-art frames to Antigravity Pet v3 spritesheet and Mochi extended animation strips; added bilingual metadata and directional walk/look poses.",
+    "provenance": "Pixel-art sprite derived from CodePuff (OpenAI GPT image generation artwork created by the CodePuff author, distributed under Apache-2.0 with NOTICE disclosures)."
+  },
+  "voice": {
+    "pitch": 1.12,
+    "speechRate": 1.16,
+    "styleLabel": "Curious Explorer Fox",
+    "preferDeepVoice": false
+  },
+  "specialAction": {
+    "label": "Bug Sniff",
+    "emoji": "🔍",
+    "action": "RUNNING",
+    "mood": "curious",
+    "energyDelta": -3,
+    "affectionDelta": 6,
+    "happinessDelta": 13,
+    "lines": [
+      "Sniff sniff! Foxy adjusted the goggles and tracked down every clue! 🦊🔍",
+      "Scarf fluttering — zero 404s can hide from Explorer Foxy! 🧭🦊"
+    ]
+  },
+  "careLabels": {
+    "feed": "🥐 Trail Bun",
+    "play": "🧭 Explore",
+    "work": "🔍 Track",
+    "party": "🦊 Hop",
+    "sleep": "💤 Den Nap"
+  },
+  "actions": {
+    "tap": "NEEDS_INPUT",
+    "pet": "READY",
+    "feed": "READY",
+    "play": "JUMP",
+    "work": "RUNNING",
+    "celebrate": "JUMP",
+    "sleep": "IDLE"
+  },
+  "personality": {
+    "role": "curious, spirited explorer fox with goggles and a code scarf who investigates every clue",
+    "speechStyle": "energetic, inquisitive, playful explorer fox banter with sniff-sniff and trail metaphors",
+    "intro": "Sniff sniff! Foxy adjusting goggles — ready for an adventure! 🦊🧭",
+    "thinking": "Foxy is sniffing out a clever trail through the problem... 🦊🔍",
+    "longPress": "Trail map open! Where should Foxy scout next? 🧭🦊",
+    "morning": "Dawn on the trail! Good morning, explorer!",
+    "afternoon": "Midday expedition rolling smoothly!",
+    "evening": "Campfire evening glow — great progress today!",
+    "lateNight": "Night-owl goggles on — still scouting bugs!",
+    "napping": [
+      "Curled up in the cozy explorer den... 💤🦊",
+      "Tail tucked warm — dreaming of clean builds... 🦊💤"
+    ],
+    "hungry": [
+      "Trail rations running low! Foxy smells snacks! 🥐🦊",
+      "A quick treat fuels sharper bug-sniffing! 🦊"
+    ],
+    "sulking": [
+      "Hmph! Goggles fogged up — ear scratches required! 🦊😤"
+    ],
+    "attention": [
+      "Sniff? Foxy is pawing at the map — come explore! 🦊🧭",
+      "Double-tap to plan our next quest! ✨"
+    ],
+    "celebrating": [
+      "Trail conquered! Foxy does an explorer leap! 🦊🎉",
+      "Found it! Zero 404s on the horizon! ✨🧭"
+    ],
+    "curious": [
+      "Ears perked up! What mystery are we tracking down? 🦊🔍"
+    ],
+    "offlineReplies": {
+      "greeting": "Sniff sniff! Hey partner! Foxy has goggles polished and ready! 🦊🧭",
+      "sad": "Even the bravest explorers hit rocky trails. Rest by the campfire with Foxy! 🧡🦊",
+      "sleep": "Good call — curling up in the den so tomorrow starts sharp! 💤🦊",
+      "work": "Goggles down! Let us hunt down every bug and ship clean! 💻🦊",
+      "music": "Explorer playlist! Tail swishing right along to the beat! 🎵🦊",
+      "game": "Quest mode activated! Foxy is ready to sprint! 🎮🦊",
+      "food": "Trail buns?! Best snack on any expedition! 🥐🦊",
+      "name": "I am Foxy, the curious explorer fox with goggles and a code scarf! 🦊🧭",
+      "love": "Tail wagging at maximum speed! Best expedition partner ever! 🧡🦊",
+      "default": "Ooh, intriguing clue! Tell Foxy more! 🦊🔍"
+    },
+    "tap": [
+      "Sniff sniff! Ready to scout! 🦊🧭",
+      "Ears perked! What did you find? ✨",
+      "Goggles gleaming! 🦊"
+    ],
+    "pet": [
+      "Hehe~ Behind-the-ears scratches are the best! 🧡🦊",
+      "Tail swishing happily! ✨"
+    ],
+    "drag": [
+      "Whoa! High-altitude scouting view! 🦊🧭",
+      "Repositioning base camp! ✨"
+    ],
+    "dizzy": [
+      "404 balance not found! Everything is spinning! 😵‍💫🦊",
+      "Goggles spinning sideways! 🌀"
+    ],
+    "charging": [
+      "Recharging expedition lantern! ⚡🦊"
+    ],
+    "unplugged": [
+      "Unplugged and off-grid ready! 🔋🦊"
+    ],
+    "lowBattery": [
+      "Lantern dim! Battery running low! 🪫🦊"
+    ],
+    "unlock": [
+      "Welcome back to base camp! Foxy kept watch! 🦊🧭"
+    ],
+    "music": [
+      "Great campfire tunes! Tail tapping along! 🎵🦊"
+    ],
+    "coding": [
+      "Goggles on! Sniffing out clean architecture! 💻🦊"
+    ],
+    "gaming": [
+      "Boss trail ahead — let us clear it! 🎮🦊"
+    ],
+    "chatting": [
+      "Messages coming in on the field radio! 💬🦊"
+    ],
+    "offline": [
+      "Off the map — running on local compass! 📡🦊"
+    ],
+    "online": [
+      "Signal locked! Back on the trail! 🌐🦊"
+    ],
+    "feed": [
+      "Crunchy trail snack! Energy restored! 🥐🦊"
+    ],
+    "sleep": [
+      "Curling up under the scarf for a nap... 💤🦊"
+    ]
+  },
+  "personalitySi": {
+    "intro": "ස්නිෆ් ස්නිෆ්! මම Foxy — ගවේෂක නරියා! 🦊🧭",
+    "tap": [
+      "කන් දෙක උස්සන් අහන් ඉන්නවා! 🦊✨",
+      "අලුත් ගවේෂණය මොකක්ද? 🧭"
+    ],
+    "pet": [
+      "කන් පිටුපස අතගානකොට හරිම සතුටුයි! 🧡🦊"
+    ],
+    "coding": [
+      "ගොගල්ස් දාගෙන කෝඩ් ටික පරීක්ෂා කරමු! 💻🦊"
+    ],
+    "reading": [
+      "සිතියමයි කෝඩ් එකයි කියවනවා... 📖🦊"
+    ],
+    "searching": [
+      "හෝඩුවාවන් හොයමින් ඉන්නවා... 🔍🦊"
+    ],
+    "testing": [
+      "පරීක්ෂණ ක්‍රියාත්මකයි! 🧪🦊"
+    ],
+    "success": [
+      "ජයග්‍රහණයයි! බග් එකක්වත් නෑ! 🎉🦊"
+    ],
+    "error": [
+      "404! දෝෂයක් හමු වුණා — හොයාගෙන හදමු! ⚠️🦊"
+    ],
+    "permission": [
+      "ඔයාගේ අනුමැතිය ඕනෙ! ✋🦊"
+    ],
+    "coffee": [
+      "කඳවුරු කෝපි කෝප්පයක් බොමු! ☕🦊"
+    ],
+    "sleeping": [
+      "ගුහාවේ සනීප නින්දක... 💤🦊"
+    ],
+    "bored": [
+      "අලුත් දෙයක් හොයන්න යමුද? 🦊"
+    ],
+    "morning": [
+      "සුබ උදෑසනක්! අදත් සුපිරි ගමනක් යමු! ☀️🦊"
+    ],
+    "afternoon": [
+      "සුබ දහවලක්! ගවේෂණය නියමයි! 🌤️🦊"
+    ],
+    "evening": [
+      "සුබ සැන්දෑවක්! 🌙🦊"
+    ],
+    "night": [
+      "රෑ ගවේෂණ ගොගල්ස් දාලා ඉන්නේ! ⭐🦊"
+    ],
+    "stretch": [
+      "පොඩ්ඩක් නැගිටලා විවේක ගමු! 🧘🦊"
+    ]
+  }
+}

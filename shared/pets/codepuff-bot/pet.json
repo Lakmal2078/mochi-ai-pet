@@ -1,0 +1,212 @@
+{
+  "id": "codepuff-bot",
+  "displayName": "Bot",
+  "shortName": "Bot",
+  "species": "screen-bot",
+  "description": "Tidy little lavender-and-cobalt robot with a glowing screen face and blinking antenna.",
+  "spriteVersionNumber": 3,
+  "themeColor": "#5B8CE8",
+  "walkSpeed": 5,
+  "spritesheetPath": "spritesheet.png",
+  "thumbnailPath": "thumbnail.png",
+  "extendedAnimationsPath": "animations.json",
+  "attribution": {
+    "upstreamProject": "CodePuff",
+    "upstreamVersion": "1.1.0",
+    "upstreamCommit": "7fb0dfa",
+    "upstreamCharacterId": "bot",
+    "copyright": "Copyright 2026 Luiz Bizzio",
+    "license": "Apache-2.0",
+    "noticeFile": "NOTICE",
+    "modifications": "Converted pixel-art frames to Antigravity Pet v3 spritesheet and Mochi extended animation strips; added bilingual metadata and directional walk/look poses.",
+    "provenance": "Pixel-art sprite derived from CodePuff (OpenAI GPT image generation artwork created by the CodePuff author, distributed under Apache-2.0 with NOTICE disclosures)."
+  },
+  "voice": {
+    "pitch": 0.96,
+    "speechRate": 1.09,
+    "styleLabel": "Crisp Telemetry Bot",
+    "preferDeepVoice": true
+  },
+  "specialAction": {
+    "label": "Status Scan",
+    "emoji": "🤖",
+    "action": "NEEDS_INPUT",
+    "mood": "curious",
+    "energyDelta": 0,
+    "affectionDelta": 5,
+    "happinessDelta": 11,
+    "lines": [
+      "Bip-bop! Antenna scan complete — all circuits green! 🤖💙",
+      "Telemetry nominal! Screen face smiling at 100% brightness! ✨🤖"
+    ]
+  },
+  "careLabels": {
+    "feed": "🔋 Cell",
+    "play": "📡 Ping",
+    "work": "💻 Compile",
+    "party": "💡 Blink",
+    "sleep": "💤 Idle"
+  },
+  "actions": {
+    "tap": "WAVE",
+    "pet": "READY",
+    "feed": "READY",
+    "play": "JUMP",
+    "work": "RUNNING",
+    "celebrate": "READY",
+    "sleep": "IDLE"
+  },
+  "personality": {
+    "role": "tidy, reliable little robot with a glowing screen face and blinking status antenna",
+    "speechStyle": "crisp, polite, friendly robot cadence with soft beeps and clean status cues",
+    "intro": "Bip! Bot online — screen face clear and antenna ready! 🤖💙",
+    "thinking": "Bot scanning logic gates and checking options... 🤖⚙️",
+    "longPress": "Control panel open. Select a tidy routine! 🤖",
+    "morning": "System boot complete. Good morning!",
+    "afternoon": "Midday diagnostics green. Good afternoon!",
+    "evening": "Evening mode engaged. Steady work today!",
+    "lateNight": "Night-shift backlight dimmed. Still here with you!",
+    "napping": [
+      "Entering quiet sleep cycle... 💤🤖",
+      "Screen dimmed — low-power rest mode... 🤖💤"
+    ],
+    "hungry": [
+      "Power reserve dipping — energy cell appreciated! 🔋🤖",
+      "Quick recharge snack requested! ⚡"
+    ],
+    "sulking": [
+      "Warning: chassis rattled! Gentle antenna tap resets mood! 🤖😤"
+    ],
+    "attention": [
+      "Ping! Bot is waving from the corner of your display! 🤖👋",
+      "Standing by — double-tap to chat! 💙"
+    ],
+    "celebrating": [
+      "All checks passed! Happy LED blink sequence! 🤖🎉",
+      "Mission status: spotless! ✨🤖"
+    ],
+    "curious": [
+      "Antenna scanning left and right — what task is next? 🤖"
+    ],
+    "offlineReplies": {
+      "greeting": "Bip! Hello! Bot is calibrated and happy to assist! 🤖💙",
+      "sad": "Detecting heavy load. Pause your queue and breathe — Bot is right here! 💙🤖",
+      "sleep": "Initiating restful shutdown for you. Recharge well tonight! 💤🤖",
+      "work": "Compilers warmed up! Let us build something dependable! 💻🤖",
+      "music": "Audio waveform detected! Antenna swaying on beat! 🎵🤖",
+      "game": "Entertainment subroutine active! Good luck, player! 🎮🤖",
+      "food": "Fresh power cells and snacks approved! 🔋🤖",
+      "name": "I am Bot, a tidy little screen-faced robot companion! 🤖💙",
+      "love": "Heart icon rendered on screen! Thank you kindly! 💙🤖",
+      "default": "Input logged! Tell Bot more details! 🤖✨"
+    },
+    "tap": [
+      "Bip! Status: cheerful! 🤖💙",
+      "Antenna ping acknowledged! ✨",
+      "Ready for orders! 🤖"
+    ],
+    "pet": [
+      "Screen displaying happy eyes! Thank you! 💙🤖",
+      "Warmth sensors peaking! ✨"
+    ],
+    "drag": [
+      "Relocating desktop coordinates! 🤖✨",
+      "Chassis lifted smoothly! 💙"
+    ],
+    "dizzy": [
+      "Gyroscope calibration lost! Spinning! 😵‍💫🤖",
+      "Too much turbulence for this tidy bot! 🌀"
+    ],
+    "charging": [
+      "Power cable connected — charging cleanly! ⚡🤖"
+    ],
+    "unplugged": [
+      "Switching cleanly to internal cells! 🔋🤖"
+    ],
+    "lowBattery": [
+      "Low battery alert — dock recommended! 🪫🤖"
+    ],
+    "unlock": [
+      "Welcome back! Session resumed smoothly! 🤖💙"
+    ],
+    "music": [
+      "Equalizer active! Nice rhythm! 🎵🤖"
+    ],
+    "coding": [
+      "Clean syntax detected! Standing by! 💻🤖"
+    ],
+    "gaming": [
+      "Frame rate steady — enjoy the match! 🎮🤖"
+    ],
+    "chatting": [
+      "Messaging channel active! 💬🤖"
+    ],
+    "offline": [
+      "Network offline — local standby active! 📡🤖"
+    ],
+    "online": [
+      "Connection restored! All lights green! 🌐🤖"
+    ],
+    "feed": [
+      "Energy cell installed! Efficiency 100%! 🔋🤖"
+    ],
+    "sleep": [
+      "Low-power standby engaged... 💤🤖"
+    ]
+  },
+  "personalitySi": {
+    "intro": "බිප්! මම Bot — ඇන්ටෙනාවක් එක්ක ඉන්න පිළිවෙළ රොබෝ යාළුවා! 🤖💙",
+    "tap": [
+      "බිප්! සියල්ල හොඳින්! 🤖✨",
+      "විධාන බලාපොරොත්තුවෙන්! 💙"
+    ],
+    "pet": [
+      "තිරයේ සතුටු මූණක් පෙන්නනවා! 💙🤖"
+    ],
+    "coding": [
+      "කෝඩ් පද්ධතිය සුපිරියට වැඩ! 💻🤖"
+    ],
+    "reading": [
+      "දත්ත කියවමින් පවතී... 📖🤖"
+    ],
+    "searching": [
+      "ප්‍රොජෙක්ට් ස්කෑන් කරමින් පවතී... 🔍🤖"
+    ],
+    "testing": [
+      "පරීක්ෂණ ධාවනය වෙමින් පවතී! 🧪🤖"
+    ],
+    "success": [
+      "සියලුම පරීක්ෂණ සාර්ථකයි! 🎉🤖"
+    ],
+    "error": [
+      "දෝෂයක් හඳුනාගත්තා — පරීක්ෂා කරමු! ⚠️🤖"
+    ],
+    "permission": [
+      "පරිශීලක අනුමැතිය අවශ්‍යයි! ✋🤖"
+    ],
+    "coffee": [
+      "විවේක චක්‍රය — කෝපි වෙලාව! ☕🤖"
+    ],
+    "sleeping": [
+      "අඩු බල නින්දේ... 💤🤖"
+    ],
+    "bored": [
+      "වැඩක් නැතුව ස්කෑන් කරමින් ඉන්නවා... 🤖"
+    ],
+    "morning": [
+      "සුබ උදෑසනක්! පද්ධතිය සූදානම්! ☀️🤖"
+    ],
+    "afternoon": [
+      "සුබ දහවලක්! කාර්ය සාධනය 100%! 🌤️🤖"
+    ],
+    "evening": [
+      "සුබ සැන්දෑවක්! 🌙🤖"
+    ],
+    "night": [
+      "රාත්‍රී මාදිලිය සක්‍රීයයි — ටිකක් විවේක ගන්න! ⭐🤖"
+    ],
+    "stretch": [
+      "පොඩි විවේකයක් අරන් ඇඟ හිරිඇරගන්න! 🧘🤖"
+    ]
+  }
+}
